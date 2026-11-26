@@ -57,6 +57,7 @@ export function AnimatedCounter({
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reflects a running animation
     setIsAnimating(true);
+    // driftkit-audit-ignore: the caller sets how long the count takes
     controls.current = animate(value, target, {
       type: "spring",
       duration,

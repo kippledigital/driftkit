@@ -30,6 +30,7 @@ export function ParallaxItem({ children, speed = 0.5, className = "" }: Parallax
   });
 
   const rawY = useTransform(scrollYProgress, [0, 1], [speed * 100, speed * -100]);
+  // driftkit-audit-ignore: decorative scroll smoothing, deliberately lazy
   const y = useSpring(rawY, { stiffness: 100, damping: 20 });
 
   return (

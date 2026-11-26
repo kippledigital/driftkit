@@ -1,0 +1,150 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+import { feel, feelDistance, fromDurationBounce } from "./physics.mjs";
+import { listFiles, extractFile } from "./extract.mjs";
+import { analyze, loadTokens, DEFAULT_TOKENS } from "./analyze.mjs";
+import { run } from "../driftkit.mjs";
+
+const ts = createRequire(import.meta.url)("typescript");
+
+function project(files) {
+  const root = mkdtempSync(join(tmpdir(), "dk-audit-"));
+  for (const [name, body] of Object.entries(files)) {
+    const full = join(root, name);
+    mkdirSync(join(full, ".."), { recursive: true });
+    writeFileSync(full, body);
+  }
+  return root;
+}
+
+const auditOf = (root, tokens = DEFAULT_TOKENS) =>
+  analyze(listFiles(root).flatMap((f) => extractFile(ts, f, root)), tokens);
+
+// ---- physics ----------------------------------------------------------------
+
+test("critically damped springs don't overshoot; light damping does", () => {
+  assert.equal(feel({ stiffness: 400, damping: 40, mass: 1 }).overshoot, 0);
+  const jelly = feel({ stiffness: 180, damping: 9.5, mass: 1 });
+  assert.ok(jelly.overshoot > 0.25 && jelly.overshoot < 0.35, `wobbly overshoot ${jelly.overshoot}`);
+});
+
+test("stiffer springs settle sooner", () => {
+  const soft = feel({ stiffness: 120, damping: 22, mass: 1 }).settleMs;
+  const stiff = feel({ stiffness: 600, damping: 49, mass: 1 }).settleMs;
+  assert.ok(stiff < soft, `${stiff} should be < ${soft}`);
+});
+
+test("near-identical configs feel the same; different personalities don't", () => {
+  const smooth = feel({ stiffness: 320, damping: 31, mass: 1 });
+  assert.ok(feelDistance(smooth, feel({ stiffness: 300, damping: 30, mass: 1 })) < 1);
+  assert.ok(feelDistance(smooth, feel({ stiffness: 180, damping: 9.5, mass: 1 })) > 2);
+});
+
+test("duration/bounce springs convert to one that settles in about that time", () => {
+  const c = fromDurationBounce({ duration: 0.5, bounce: 0.2 });
+  const f = feel(c);
+  assert.ok(Math.abs(f.settleMs - 500) < 40, `settled in ${f.settleMs}ms`);
+});
+
+// ---- extraction ---------------------------------------------------------------
+
+test("finds springs however they're written", () => {
+  const root = project({
+    "a.tsx": `
+      const DAMP = 30;
+      export function A({ stiffness = 500 }) {
+        return <motion.div transition={{ type: "spring", stiffness, damping: DAMP }} />;
+      }
+      const v = useSpring(x, { stiffness: 210, damping: 29 });
+      const over = { ...spring.smooth, damping: 18 };
+    `,
+  });
+  const found = listFiles(root).flatMap((f) => extractFile(ts, f, root));
+  const springs = found.filter((f) => f.kind === "spring");
+  assert.equal(springs.length, 3);
+  assert.deepEqual(springs[0].values, { stiffness: 500, damping: 30 }); // prop default + const
+  assert.equal(springs[2].base, "spring.smooth");
+});
+
+test("ignores timeouts, instant transitions and marked springs", () => {
+  const root = project({
+    "b.tsx": `
+      toast({ title: "Saved", duration: 4000 });
+      const instant = <motion.div transition={{ duration: 0 }} />;
+      // driftkit-audit-ignore: decorative
+      const lazy = useSpring(y, { stiffness: 90, damping: 20 });
+    `,
+  });
+  const a = auditOf(root);
+  assert.equal(a.tweens.uses, 0);
+  assert.equal(a.springs.uses, 0);
+  assert.equal(a.springs.ignored.length, 1);
+  assert.equal(a.springs.ignored[0].ignored, "decorative");
+});
+
+// ---- analysis -----------------------------------------------------------------
+
+test("groups duplicates and suggests the token that feels closest", () => {
+  const root = project({
+    "c.tsx": `
+      const one = { type: "spring", stiffness: 300, damping: 30 };
+      const two = { type: "spring", stiffness: 300, damping: 30 };
+      const copy = { type: "spring", stiffness: 210, damping: 29 };
+      const jelly = { type: "spring", stiffness: 170, damping: 9 };
+    `,
+  });
+  const a = auditOf(root);
+  assert.equal(a.springs.uses, 4);
+  assert.equal(a.springs.configs.length, 3);
+  const top = a.springs.configs[0];
+  assert.equal(top.uses.length, 2);
+  assert.equal(top.match.name, "smooth");
+  assert.ok(a.springs.configs.some((c) => c.exactToken === "gentle"), "exact token copies are named");
+  assert.ok(a.springs.configs.some((c) => c.match.name === "wobbly"));
+});
+
+test("reads a project's own tokens file and skips the definitions", () => {
+  const root = project({
+    "motion.ts": `export const spring = {
+      quick: { type: "spring", stiffness: 600, damping: 45 },
+      calm: { type: "spring", stiffness: 150, damping: 25 },
+    };`,
+    "d.tsx": `const t = { type: "spring", stiffness: 580, damping: 44 };`,
+  });
+  const tokens = loadTokens(ts, join(root, "motion.ts"), root);
+  assert.deepEqual(Object.keys(tokens.springs), ["quick", "calm"]);
+  const a = auditOf(root, tokens);
+  assert.equal(a.springs.uses, 1, "token definitions aren't findings");
+  assert.equal(a.springs.configs[0].match.name, "quick");
+});
+
+test("flags tokens that feel the same", () => {
+  const root = project({
+    "motion.ts": `export const spring = {
+      a: { stiffness: 320, damping: 31 },
+      b: { stiffness: 300, damping: 30 },
+      c: { stiffness: 180, damping: 9.5 },
+    };`,
+  });
+  const a = auditOf(root, loadTokens(ts, join(root, "motion.ts"), root));
+  assert.deepEqual(a.tokens.overlaps.map((o) => [o.a, o.b]), [["a", "b"]]);
+});
+
+// ---- CLI ------------------------------------------------------------------------
+
+test("--fail-on-literal fails only when hand-written springs remain", () => {
+  const log = console.log;
+  console.log = () => {};
+  try {
+    const dirty = project({ "e.tsx": `const s = { type: "spring", stiffness: 300, damping: 30 };` });
+    const clean = project({ "f.tsx": `const s = spring.smooth;` });
+    assert.equal(run(["audit", dirty, "--fail-on-literal"]), 1);
+    assert.equal(run(["audit", clean, "--fail-on-literal"]), 0);
+  } finally {
+    console.log = log;
+  }
+});

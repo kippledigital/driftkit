@@ -66,7 +66,7 @@ export function ScrollReveal({
       initial={hiddenVariants[variant]}
       whileInView={visibleVariant}
       viewport={{ once, margin }}
-      transition={{
+      transition={{ // driftkit-audit-ignore: tunable reveal spring, set by props
         type: "spring",
         stiffness,
         damping,
