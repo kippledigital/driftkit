@@ -1,0 +1,39 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  motion:
+    name: Motion audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: Audit tests
+        run: yarn test
+      - name: Motion report
+        # Always written to the run summary, pass or fail, so a reviewer can
+        # see every spring and tween without reading the diff.
+        run: node cli/driftkit.mjs audit src/components --md >> "$GITHUB_STEP_SUMMARY"
+      - name: No hand-written springs
+        run: node cli/driftkit.mjs audit src/components --fail-on-literal --no-color
+
+  code:
+    name: Types and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn tsc --noEmit
+      - run: yarn lint

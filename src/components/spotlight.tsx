@@ -45,7 +45,7 @@ export function Spotlight({
           animate={{
             backgroundPosition: ["200% 0%", "-200% 0%"],
           }}
-          transition={{
+          transition={{ // driftkit-audit-ignore: decorative beam sweep
             duration,
             delay,
             repeat: Infinity,

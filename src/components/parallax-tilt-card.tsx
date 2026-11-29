@@ -31,6 +31,7 @@ export function ParallaxTiltCard({
   children,
   className = "",
   maxTilt = 15,
+  // driftkit-audit-ignore: tunable default for a decorative effect
   springConfig = { stiffness: 300, damping: 20 },
   glare = true,
 }: ParallaxTiltCardProps) {

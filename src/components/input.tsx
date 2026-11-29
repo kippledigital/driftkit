@@ -17,9 +17,9 @@ const springs = {
 // High stiffness + low damping = quick oscillations that die out naturally.
 const shakeVariants = {
   idle: { x: 0 },
-  // driftkit-audit-ignore: keyframed error shake, a gesture rather than a transition
   shake: {
     x: [0, -6, 6, -4, 4, -2, 0],
+    // driftkit-audit-ignore: keyframed error shake, a gesture rather than a transition
     transition: { duration: 0.4, ease: "easeOut" as const },
   },
 };
