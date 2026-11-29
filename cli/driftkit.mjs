@@ -7,7 +7,7 @@
  */
 
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { listFiles, extractFile } from "./audit/extract.mjs";
 import { analyze, loadTokens, findTokensFile, DEFAULT_TOKENS } from "./audit/analyze.mjs";
@@ -75,6 +75,7 @@ export function run(argv = process.argv.slice(2)) {
 
   const files = listFiles(root, opts.ignore);
   const tokensFile = opts.tokens ? resolve(opts.tokens) : findTokensFile(files);
+  if (opts.tokens && !statSync(tokensFile).isFile()) throw new Error(`--tokens must be a file: ${opts.tokens}`);
   const tokens = (tokensFile && loadTokens(ts, tokensFile, root)) || DEFAULT_TOKENS;
   const found = files.flatMap((f) => extractFile(ts, f, root));
   const audit = analyze(found, tokens);

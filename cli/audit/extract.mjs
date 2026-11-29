@@ -7,29 +7,41 @@
  * a `useSpring(value, { ... })` call, or in a constant.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 const EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git", "dist", "build", "out", "coverage", ".turbo", ".vercel"]);
 const SPRING_KEYS = ["stiffness", "damping", "mass", "bounce", "visualDuration"];
 
-/** Walk `root` for source files, skipping build output and dependencies. */
+/** Source files bigger than this are generated or vendored; skip them. */
+const MAX_BYTES = 1024 * 1024;
+
+/**
+ * Walk `root` for source files, skipping build output and dependencies.
+ *
+ * Symlinks are never followed and only regular files are read: a checkout
+ * you don't trust could link `x.ts` to /dev/zero (an endless read) or a
+ * folder to somewhere outside itself, or back into itself.
+ */
 export function listFiles(root, ignore = []) {
   const out = [];
   const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const name = entry.name;
       if (SKIP_DIRS.has(name) || name.startsWith(".")) continue;
       const full = join(dir, name);
       const rel = relative(root, full);
       if (ignore.some((pattern) => rel.includes(pattern))) continue;
-      const st = statSync(full);
-      if (st.isDirectory()) walk(full);
-      else if (EXTENSIONS.has(extname(name)) && !name.endsWith(".d.ts")) out.push(full);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && EXTENSIONS.has(extname(name)) && !name.endsWith(".d.ts") && lstatSync(full).size <= MAX_BYTES) {
+        out.push(full);
+      }
     }
   };
-  if (statSync(root).isDirectory()) walk(root);
-  else out.push(root);
+  const st = statSync(root);
+  if (st.isDirectory()) walk(root);
+  else if (st.isFile()) out.push(root);
   return out.sort();
 }
 

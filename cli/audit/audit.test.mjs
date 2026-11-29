@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -179,4 +179,17 @@ test("never runs a typescript package found in the audited folder", () => {
     console.log = log;
   }
   assert.equal(existsSync(marker), false, "the planted parser must not be loaded");
+});
+
+test("doesn't follow symlinks out of the folder, into devices or in circles", () => {
+  const outside = project({ "secret.tsx": `const s = { type: "spring", stiffness: 1, damping: 1 };` });
+  const root = project({ "a.tsx": `const s = { type: "spring", stiffness: 300, damping: 30 };` });
+  symlinkSync("/dev/zero", join(root, "zero.ts"));
+  symlinkSync(outside, join(root, "elsewhere"));
+  symlinkSync(root, join(root, "loop"));
+  symlinkSync(join(outside, "secret.tsx"), join(root, "linked.tsx"));
+  const started = Date.now();
+  const files = listFiles(root);
+  assert.deepEqual(files, [join(root, "a.tsx")]);
+  assert.ok(Date.now() - started < 1000);
 });
