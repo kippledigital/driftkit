@@ -28,6 +28,12 @@ import * as react_jsx_runtime from 'react/jsx-runtime';
  *   wobbly  decorative jelly (wobble card, liquid button). Never for UI that
  *           someone is waiting on.
  *
+ * SIZES NEVER OVERSHOOT
+ * ---------------------
+ * Overshoot reads as "arrived" on position and scale, but a panel whose
+ * height overshoots shows a gap under its content. Animate height and width
+ * with gentle (or snappy for small things), never smooth or bouncy.
+ *
  * ENTER WITH A SPRING, EXIT WITH A TWEEN
  * --------------------------------------
  * People wait for things to appear, but they've already moved on when they
@@ -49,11 +55,13 @@ declare const spring: {
         readonly damping: 40;
         readonly mass: 1;
     };
-    /** zeta ~0.87. The default for things that appear. */
+    /** zeta ~0.70: settles in ~320ms with ~4% overshoot, the "hint of settle".
+     *  Was 320/31, which settled only 50ms after snappy with no overshoot:
+     *  the two were indistinguishable. */
     readonly smooth: {
         readonly type: "spring";
-        readonly stiffness: 320;
-        readonly damping: 31;
+        readonly stiffness: 430;
+        readonly damping: 29;
         readonly mass: 1;
     };
     /** zeta ~1.0. Large panels and anything that travels far. */
@@ -87,8 +95,8 @@ declare const springValue: {
         readonly mass: 1;
     };
     readonly smooth: {
-        readonly stiffness: 320;
-        readonly damping: 31;
+        readonly stiffness: 430;
+        readonly damping: 29;
         readonly mass: 1;
     };
     readonly gentle: {
@@ -129,6 +137,20 @@ declare const fade: {
     readonly out: {
         readonly duration: 0.15;
         readonly ease: [0.4, 0, 1, 1];
+    };
+    /** Content replacing content (a label becoming a spinner, a shadow
+     *  changing): both directions at once, so neither ease-in nor ease-out. */
+    readonly swap: {
+        readonly duration: 0.15;
+        readonly ease: [0.4, 0, 0.2, 1];
+    };
+};
+/** Strokes that draw themselves, like a success checkmark. */
+declare const draw: {
+    readonly check: {
+        readonly duration: 0.3;
+        readonly delay: 0.1;
+        readonly ease: [0.65, 0, 0.35, 1];
     };
 };
 /** Stagger between siblings. Keep total cascades under ~250ms. */
@@ -218,7 +240,7 @@ interface TabsProps {
     onValueChange?: (value: string) => void;
     className?: string;
 }
-declare function Tabs({ items, value: controlled, defaultValue, onValueChange, className }: TabsProps): react_jsx_runtime.JSX.Element;
+declare function Tabs({ items, value: controlled, defaultValue, onValueChange, className, }: TabsProps): react_jsx_runtime.JSX.Element;
 declare namespace Tabs {
     var displayName: string;
 }
@@ -723,7 +745,7 @@ interface GlowCardProps {
     glowColor?: string;
     /** Glow radius in px. Default 200 */
     glowSize?: number;
-    /** Glow opacity 0-1. Default 0.15 */
+    /** Surface glow opacity 0-1. Default 0.15. The border variant lights only the edge and ignores this. */
     glowOpacity?: number;
 }
 declare function GlowCard({ children, className, borderGlow, glowColor, glowSize, glowOpacity, }: GlowCardProps): react_jsx_runtime.JSX.Element;
@@ -872,23 +894,38 @@ declare function MarqueeItem({ children, className, }: {
 interface RippleButtonProps {
     children: ReactNode;
     className?: string;
-    /** Ripple color (CSS value) */
+    /** Ripple color (CSS value). Defaults to the button's text color, so it
+     *  contrasts with the background in both light and dark themes. */
     rippleColor?: string;
+    /**
+     * Background and text color classes. Replaces the default neutral colors
+     * entirely. Use this rather than className for colors: Tailwind classes that
+     * set the same property don't override by order in className, so a color in
+     * className can lose to the default (white text on a white button).
+     */
+    colorClassName?: string;
     onClick?: (e: MouseEvent<HTMLButtonElement>) => void;
     disabled?: boolean;
 }
-declare function RippleButton({ children, className, rippleColor, onClick, disabled, }: RippleButtonProps): react_jsx_runtime.JSX.Element;
+declare function RippleButton({ children, className, rippleColor, colorClassName, onClick, disabled, }: RippleButtonProps): react_jsx_runtime.JSX.Element;
 
 interface GradientBorderProps {
     children: ReactNode;
     className?: string;
     /** Border width in px */
     borderWidth?: number;
-    /** Rotation duration in seconds */
+    /** Seconds per full turn */
     duration?: number;
     /** Gradient colors */
     colors?: string[];
 }
+/**
+ * The gradient turns by animating its starting angle, not by rotating an
+ * element. Rotating a box only covers a square card: on a wide card the
+ * corners of the rotating box sweep past and leave gaps in the border.
+ * Animating the angle works for any shape, and it runs on a motion value,
+ * so React never re-renders while it spins.
+ */
 declare function GradientBorder({ children, className, borderWidth, duration, colors, }: GradientBorderProps): react_jsx_runtime.JSX.Element;
 
 interface SpotlightProps {
@@ -971,8 +1008,11 @@ interface CommandPaletteProps {
     onQueryChange?: (query: string) => void;
     /** Shown when nothing matches. */
     emptyText?: string;
+    /** Where the overlay renders. Default document.body; pass an element inside a
+     *  shadow root or a scoped container so the palette inherits its styles. */
+    container?: Element | null;
 }
-declare function CommandPalette({ items, open, onClose, placeholder, query: externalQuery, onQueryChange, emptyText, }: CommandPaletteProps): React__default.ReactPortal | null;
+declare function CommandPalette({ items, open, onClose, placeholder, query: externalQuery, onQueryChange, emptyText, container, }: CommandPaletteProps): React__default.ReactPortal | null;
 
 interface ExpandableCardProps {
     preview: React__default.ReactNode;
@@ -981,8 +1021,23 @@ interface ExpandableCardProps {
     id?: string;
     /** Accessible name for the opened card. */
     label?: string;
+    /** Where the opened card renders. Default document.body; pass an element
+     *  inside a shadow root or a scoped container so it inherits its styles. */
+    container?: Element | null;
 }
-declare function ExpandableCard({ preview, detail, className, id, label }: ExpandableCardProps): react_jsx_runtime.JSX.Element;
+declare function ExpandableCard({ preview, detail, className, id, label, container }: ExpandableCardProps): react_jsx_runtime.JSX.Element;
+
+/**
+ * Cursor Trail
+ * =============================================================================
+ * Each dot follows the pointer on a slightly softer spring than the last, so
+ * the trail stretches when you move fast and gathers when you stop.
+ *
+ * Pointer position lives in motion values, so moving the mouse never
+ * re-renders React. The trail is purely decorative: hidden from screen
+ * readers, off for touch, and off when reduced motion is requested.
+ * =============================================================================
+ */
 
 interface CursorTrailProps {
     /** Number of trail dots. Default 8 */
@@ -993,7 +1048,7 @@ interface CursorTrailProps {
     color?: string;
     className?: string;
 }
-declare function CursorTrail({ count, size, color, className }: CursorTrailProps): react_jsx_runtime.JSX.Element | null;
+declare function CursorTrail({ count, size, color, className }: CursorTrailProps): React__default.ReactPortal | null;
 
 interface SwipeCardData {
     id: string | number;
@@ -1018,9 +1073,10 @@ interface LiquidButtonProps {
     children: React.ReactNode;
     className?: string;
     onClick?: () => void;
+    /** Liquid color. Text is white, so pick something with enough contrast. */
     color?: string;
 }
-declare function LiquidButton({ children, className, onClick, color, }: LiquidButtonProps): react_jsx_runtime.JSX.Element;
+declare function LiquidButton({ children, className, onClick, color }: LiquidButtonProps): react_jsx_runtime.JSX.Element;
 
 interface AnimatedCounterProps {
     target: number;
@@ -1101,6 +1157,8 @@ interface ComponentSwitcherProps {
 }
 declare function ComponentSwitcher({ currentComponent }: ComponentSwitcherProps): react_jsx_runtime.JSX.Element;
 
+/** A control value: a slider number or a select option. */
+type ControlValue = string | number;
 interface ControlConfig {
     type: "slider" | "dropdown";
     label: string;
@@ -1110,16 +1168,17 @@ interface ControlConfig {
     step?: number;
     unit?: string;
     options?: {
-        value: any;
+        value: ControlValue;
         label: string;
     }[];
 }
 interface ControlPanelProps {
     title: string;
-    config: Record<string, any>;
+    /** Any object whose control keys hold numbers or strings. */
+    config: object;
     controls: ControlConfig[];
-    onChange: (key: string, value: any) => void;
+    onChange: (key: string, value: ControlValue) => void;
 }
 declare function ControlPanel({ title, config, controls, onChange }: ControlPanelProps): react_jsx_runtime.JSX.Element;
 
-export { Accordion, type AccordionItem, type AccordionProps, AnimatedBadge, AnimatedCounter, type AnimatedTabItem, AnimatedTabs, type AnimatedTabsProps, Badge, type BadgeProps, type BadgeSize, type BadgeVariant, type BreadcrumbItem, Breadcrumbs, type BreadcrumbsProps, Button, type ButtonSize, type ButtonVariant, Card, CardActions, type CardActionsProps, CardContent, type CardContentProps, CardFooter, CardGrid, type CardGridProps, CardHeader, CardImage, type CardImageProps, type CardProps, type CardSize, type CardVariant, CodeBlock, CodeDisplay, type CodeDisplayProps, type CommandItem, CommandPalette, type CommandPaletteProps, ComponentSwitcher, type ComponentSwitcherProps, ContextMenu, type ContextMenuItem, type ContextMenuProps, type ControlConfig, ControlPanel, type ControlPanelProps, CursorTrail, type CursorTrailProps, type DateRange, DateRangePicker, type DateRangePickerProps, type DaySchedule, Dialog, DialogDescription, DialogFooter, type DialogProps, type DialogSize, DialogTitle, type DockItem, Drawer, DrawerContent, DrawerFooter, DrawerHeader, type DrawerHeaderProps, type DrawerProps, type DriftButtonProps, type DriftInputProps, type DriftNavMenuProps, type DriftSkeletonProps, Dropdown, type DropdownItem, type DropdownProps, ExpandableCard, type ExpandableCardProps, FlipCard, GlowCard, type GlowCardProps, GradientBorder, Input, type InputSize, type InputState, LiquidButton, MagneticButton, type MagneticButtonProps, MagneticDock, type MagneticDockProps, Marquee, MarqueeItem, ModeSwitcher, type ModeSwitcherProps, MorphingHamburger, type MorphingHamburgerProps, MorphingShape, MultiSelect, type MultiSelectProps, type NavItem, NavMenu, NotificationBadge, type NotificationBadgeProps, NumberTicker, type NumberTickerProps, ParallaxItem, ParallaxLayer, ParallaxScroll, ParallaxTiltCard, Popover, type PopoverPlacement, type PopoverProps, ProgressRing, ProgressRingGroup, RippleButton, SchedulePicker, type SchedulePickerProps, type ScheduleValue, ScrollReveal, Skeleton, type SkeletonVariant, Spotlight, SpringCarousel, type SpringName, StaggeredList, type StaggeredListProps, StatCard, Stepper, type StepperProps, type StepperStep, SwipeCards, type TabItem, Tabs, type TabsProps, TextShimmer, type TextShimmerProps, type TimeSlot, type Toast, ToastProvider, type ToastProviderProps, type ToastVariant, Toggle, type ToggleProps, type ToggleSize, Tooltip, type TooltipPosition, type TooltipProps, Typewriter, type TypewriterProps, WobbleCard, type WobbleCardProps, badgeVariants, breadcrumbPatterns, contextMenuItems, exit, fade, reducedTransition, sizePresets, spring, springValue, stagger, useMotionPrefs, useToast };
+export { Accordion, type AccordionItem, type AccordionProps, AnimatedBadge, AnimatedCounter, type AnimatedTabItem, AnimatedTabs, type AnimatedTabsProps, Badge, type BadgeProps, type BadgeSize, type BadgeVariant, type BreadcrumbItem, Breadcrumbs, type BreadcrumbsProps, Button, type ButtonSize, type ButtonVariant, Card, CardActions, type CardActionsProps, CardContent, type CardContentProps, CardFooter, CardGrid, type CardGridProps, CardHeader, CardImage, type CardImageProps, type CardProps, type CardSize, type CardVariant, CodeBlock, CodeDisplay, type CodeDisplayProps, type CommandItem, CommandPalette, type CommandPaletteProps, ComponentSwitcher, type ComponentSwitcherProps, ContextMenu, type ContextMenuItem, type ContextMenuProps, type ControlConfig, ControlPanel, type ControlPanelProps, type ControlValue, CursorTrail, type CursorTrailProps, type DateRange, DateRangePicker, type DateRangePickerProps, type DaySchedule, Dialog, DialogDescription, DialogFooter, type DialogProps, type DialogSize, DialogTitle, type DockItem, Drawer, DrawerContent, DrawerFooter, DrawerHeader, type DrawerHeaderProps, type DrawerProps, type DriftButtonProps, type DriftInputProps, type DriftNavMenuProps, type DriftSkeletonProps, Dropdown, type DropdownItem, type DropdownProps, ExpandableCard, type ExpandableCardProps, FlipCard, GlowCard, type GlowCardProps, GradientBorder, Input, type InputSize, type InputState, LiquidButton, MagneticButton, type MagneticButtonProps, MagneticDock, type MagneticDockProps, Marquee, MarqueeItem, ModeSwitcher, type ModeSwitcherProps, MorphingHamburger, type MorphingHamburgerProps, MorphingShape, MultiSelect, type MultiSelectProps, type NavItem, NavMenu, NotificationBadge, type NotificationBadgeProps, NumberTicker, type NumberTickerProps, ParallaxItem, ParallaxLayer, ParallaxScroll, ParallaxTiltCard, Popover, type PopoverPlacement, type PopoverProps, ProgressRing, ProgressRingGroup, RippleButton, SchedulePicker, type SchedulePickerProps, type ScheduleValue, ScrollReveal, Skeleton, type SkeletonVariant, Spotlight, SpringCarousel, type SpringName, StaggeredList, type StaggeredListProps, StatCard, Stepper, type StepperProps, type StepperStep, SwipeCards, type TabItem, Tabs, type TabsProps, TextShimmer, type TextShimmerProps, type TimeSlot, type Toast, ToastProvider, type ToastProviderProps, type ToastVariant, Toggle, type ToggleProps, type ToggleSize, Tooltip, type TooltipPosition, type TooltipProps, Typewriter, type TypewriterProps, WobbleCard, type WobbleCardProps, badgeVariants, breadcrumbPatterns, contextMenuItems, draw, exit, fade, reducedTransition, sizePresets, spring, springValue, stagger, useMotionPrefs, useToast };

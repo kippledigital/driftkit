@@ -3934,8 +3934,10 @@ var require_link2 = __commonJS({
 var spring = {
   /** zeta ~0.88. Controls and indicators. */
   snappy: { type: "spring", stiffness: 520, damping: 40, mass: 1 },
-  /** zeta ~0.87. The default for things that appear. */
-  smooth: { type: "spring", stiffness: 320, damping: 31, mass: 1 },
+  /** zeta ~0.70: settles in ~320ms with ~4% overshoot, the "hint of settle".
+   *  Was 320/31, which settled only 50ms after snappy with no overshoot:
+   *  the two were indistinguishable. */
+  smooth: { type: "spring", stiffness: 430, damping: 29, mass: 1 },
   /** zeta ~1.0. Large panels and anything that travels far. */
   gentle: { type: "spring", stiffness: 210, damping: 29, mass: 1 },
   /** zeta ~0.52. Visible overshoot, for moments of delight. */
@@ -3945,7 +3947,7 @@ var spring = {
 };
 var springValue = {
   snappy: { stiffness: 520, damping: 40, mass: 1 },
-  smooth: { stiffness: 320, damping: 31, mass: 1 },
+  smooth: { stiffness: 430, damping: 29, mass: 1 },
   gentle: { stiffness: 210, damping: 29, mass: 1 },
   bouncy: { stiffness: 380, damping: 20, mass: 1 },
   wobbly: { stiffness: 180, damping: 9.5, mass: 1 }
@@ -3958,7 +3960,13 @@ var exit = {
 };
 var fade = {
   in: { duration: 0.2, ease: [0, 0, 0.2, 1] },
-  out: { duration: 0.15, ease: [0.4, 0, 1, 1] }
+  out: { duration: 0.15, ease: [0.4, 0, 1, 1] },
+  /** Content replacing content (a label becoming a spinner, a shadow
+   *  changing): both directions at once, so neither ease-in nor ease-out. */
+  swap: { duration: 0.15, ease: [0.4, 0, 0.2, 1] }
+};
+var draw = {
+  check: { duration: 0.3, delay: 0.1, ease: [0.65, 0, 0.35, 1] }
 };
 var stagger = { tight: 0.025, normal: 0.04, loose: 0.06 };
 var reducedTransition = { duration: 0.12, ease: "linear" };
@@ -3999,7 +4007,7 @@ var Spinner = () => /* @__PURE__ */ jsxRuntime.jsx(
     animate: { opacity: 1, scale: 1, rotate: 360 },
     exit: { opacity: 0, scale: 0.5 },
     transition: {
-      opacity: { duration: 0.15 },
+      opacity: fade.swap,
       scale: springs.snappy,
       rotate: { duration: 0.8, repeat: Infinity, ease: "linear" }
     },
@@ -4038,7 +4046,7 @@ var Checkmark = () => /* @__PURE__ */ jsxRuntime.jsx(
         strokeLinejoin: "round",
         initial: { pathLength: 0 },
         animate: { pathLength: 1 },
-        transition: { duration: 0.3, delay: 0.1 }
+        transition: draw.check
       }
     )
   }
@@ -4078,7 +4086,9 @@ var Button = React9.forwardRef(
         whileTap: isDisabled ? void 0 : tapAnimation,
         transition: {
           ...springs.smooth,
-          boxShadow: { type: "tween", duration: 0.15, ease: "easeOut" }
+          // Width changes between states use snappy: sizes never overshoot.
+          layout: springs.snappy,
+          boxShadow: { type: "tween", ...fade.swap }
         },
         onFocus: handleFocus,
         onBlur: handleBlur,
@@ -4098,11 +4108,12 @@ var Button = React9.forwardRef(
           /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { mode: "popLayout", initial: false, children: loading ? /* @__PURE__ */ jsxRuntime.jsxs(
             framerMotion.motion.span,
             {
+              layout: "position",
               className: "flex items-center gap-2",
               initial: { opacity: 0 },
               animate: { opacity: 1 },
               exit: { opacity: 0 },
-              transition: { duration: 0.15 },
+              transition: fade.swap,
               children: [
                 /* @__PURE__ */ jsxRuntime.jsx(Spinner, {}),
                 /* @__PURE__ */ jsxRuntime.jsx("span", { children: "Loading\u2026" })
@@ -4112,11 +4123,12 @@ var Button = React9.forwardRef(
           ) : success ? /* @__PURE__ */ jsxRuntime.jsxs(
             framerMotion.motion.span,
             {
+              layout: "position",
               className: "flex items-center gap-2",
               initial: { opacity: 0 },
               animate: { opacity: 1 },
               exit: { opacity: 0 },
-              transition: { duration: 0.15 },
+              transition: fade.swap,
               children: [
                 /* @__PURE__ */ jsxRuntime.jsx(Checkmark, {}),
                 /* @__PURE__ */ jsxRuntime.jsx("span", { children: "Done" })
@@ -4126,11 +4138,12 @@ var Button = React9.forwardRef(
           ) : /* @__PURE__ */ jsxRuntime.jsx(
             framerMotion.motion.span,
             {
+              layout: "position",
               className: "flex items-center gap-2",
               initial: { opacity: 0 },
               animate: { opacity: 1 },
               exit: { opacity: 0 },
-              transition: { duration: 0.15 },
+              transition: fade.swap,
               children
             },
             "default"
@@ -4148,6 +4161,7 @@ var springs2 = {
 };
 var shakeVariants = {
   idle: { x: 0 },
+  // driftkit-audit-ignore: keyframed error shake, a gesture rather than a transition
   shake: {
     x: [0, -6, 6, -4, 4, -2, 0],
     transition: { duration: 0.4, ease: "easeOut" }
@@ -4183,7 +4197,7 @@ var Input = React9.forwardRef(
     );
     const id = React9.useId();
     const inputId = props.id || id;
-    const isFloated = isFocused || hasValue;
+    const isFloated = isFocused || hasValue || !!props.placeholder;
     const handleFocus = (e) => {
       setIsFocused(true);
       onFocus?.(e);
@@ -4219,11 +4233,10 @@ var Input = React9.forwardRef(
               framerMotion.motion.label,
               {
                 htmlFor: inputId,
-                className: `absolute ${sizeClasses2[size].label} pointer-events-none text-neutral-500 dark:text-neutral-400 origin-left`,
+                className: `absolute top-0 z-10 ${sizeClasses2[size].label} pointer-events-none origin-left transition-colors duration-150 ${isFocused ? state === "error" ? "text-red-500" : state === "success" ? "text-emerald-500" : "text-blue-500" : "text-neutral-500 dark:text-neutral-400"}`,
                 animate: {
                   y: isFloated ? 4 : size === "lg" ? 14 : size === "md" ? 10 : 6,
-                  scale: isFloated ? 0.75 : 1,
-                  color: isFocused ? state === "error" ? "rgb(239 68 68)" : state === "success" ? "rgb(16 185 129)" : "rgb(59 130 246)" : ""
+                  scale: isFloated ? 0.75 : 1
                 },
                 transition: prefersReducedMotion ? { duration: 0 } : springs2.smooth,
                 children: label
@@ -4270,7 +4283,7 @@ var Input = React9.forwardRef(
                     strokeLinejoin: "round",
                     initial: { pathLength: 0 },
                     animate: { pathLength: 1 },
-                    transition: { duration: 0.3, delay: 0.1 }
+                    transition: draw.check
                   }
                 ) })
               }
@@ -4346,15 +4359,35 @@ var Toggle = React9.forwardRef(function Toggle2({ checked: controlled, defaultCh
     }
   );
 });
-function Tabs({ items, value: controlled, defaultValue, onValueChange, className = "" }) {
+function Tabs({
+  items,
+  value: controlled,
+  defaultValue,
+  onValueChange,
+  className = ""
+}) {
   const m = useMotionPrefs();
+  const measureRef = React9.useRef(null);
+  const [panelHeight, setPanelHeight] = React9.useState();
+  React9.useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(
+      ([entry]) => setPanelHeight(entry.contentRect.height)
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const id = React9.useId();
   const listRef = React9.useRef(null);
-  const [internal, setInternal] = React9.useState(defaultValue ?? items.find((t) => !t.disabled)?.value ?? "");
+  const [internal, setInternal] = React9.useState(
+    defaultValue ?? items.find((t) => !t.disabled)?.value ?? ""
+  );
   const active = controlled ?? internal;
   const activeIndex = items.findIndex((t) => t.value === active);
   const [prev, setPrev] = React9.useState({ index: activeIndex, dir: 1 });
-  if (prev.index !== activeIndex) setPrev({ index: activeIndex, dir: activeIndex > prev.index ? 1 : -1 });
+  if (prev.index !== activeIndex)
+    setPrev({ index: activeIndex, dir: activeIndex > prev.index ? 1 : -1 });
   const dir = prev.dir;
   const select = (value) => {
     if (controlled === void 0) setInternal(value);
@@ -4374,7 +4407,9 @@ function Tabs({ items, value: controlled, defaultValue, onValueChange, className
     if (!next) return;
     e.preventDefault();
     select(next.value);
-    listRef.current?.querySelector(`[data-tab-value="${CSS.escape(next.value)}"]`)?.focus();
+    listRef.current?.querySelector(
+      `[data-tab-value="${CSS.escape(next.value)}"]`
+    )?.focus();
   };
   const current = items[activeIndex];
   const offset = m.reduced ? 0 : 16;
@@ -4420,28 +4455,43 @@ function Tabs({ items, value: controlled, defaultValue, onValueChange, className
         })
       }
     ) }),
-    /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.div, { layout: m.reduced ? false : "size", transition: { layout: spring.smooth }, className: "relative mt-3 overflow-hidden", children: /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { mode: "popLayout", initial: false, custom: dir, children: current && /* @__PURE__ */ jsxRuntime.jsx(
+    /* @__PURE__ */ jsxRuntime.jsx(
       framerMotion.motion.div,
       {
-        role: "tabpanel",
-        id: `${id}-panel-${current.value}`,
-        "aria-labelledby": `${id}-tab-${current.value}`,
-        tabIndex: 0,
-        custom: dir,
-        variants: {
-          enter: (d) => ({ x: d * offset, opacity: 0 }),
-          center: { x: 0, opacity: 1 },
-          exit: (d) => ({ x: d * -offset, opacity: 0 })
-        },
-        initial: "enter",
-        animate: "center",
-        exit: "exit",
-        transition: m.reduced ? m.spring("smooth") : { ...spring.smooth, opacity: { duration: 0.16 } },
-        className: "rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
-        children: current.content
-      },
-      current.value
-    ) }) })
+        initial: false,
+        animate: { height: panelHeight ?? "auto" },
+        transition: m.reduced ? { duration: 0 } : spring.snappy,
+        className: "relative mt-3 overflow-hidden",
+        children: /* @__PURE__ */ jsxRuntime.jsx("div", { ref: measureRef, className: "grid [&>*]:[grid-area:1/1]", children: /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { initial: false, custom: dir, children: current && /* @__PURE__ */ jsxRuntime.jsx(
+          framerMotion.motion.div,
+          {
+            role: "tabpanel",
+            id: `${id}-panel-${current.value}`,
+            "aria-labelledby": `${id}-tab-${current.value}`,
+            tabIndex: 0,
+            custom: dir,
+            variants: {
+              enter: (d) => ({ x: d * offset, opacity: 0 }),
+              center: { x: 0, opacity: 1 },
+              // Exit with a tween: the old panel gets out of the way fast, so a
+              // shorter tab's height can start settling right away.
+              exit: (d) => ({
+                x: d * -offset,
+                opacity: 0,
+                transition: m.reduced ? m.exit() : exit.quick
+              })
+            },
+            initial: "enter",
+            animate: "center",
+            exit: "exit",
+            transition: m.reduced ? m.spring("smooth") : { ...spring.smooth, opacity: fade.in },
+            className: "rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+            children: current.content
+          },
+          current.value
+        ) }) })
+      }
+    )
   ] });
 }
 Tabs.displayName = "Tabs";
@@ -4525,9 +4575,11 @@ function Accordion({ items, type = "single", value: controlled, defaultValue, on
               animate: {
                 height: "auto",
                 opacity: 1,
-                transition: m.reduced ? m.spring("smooth") : { height: spring.smooth, opacity: { duration: 0.18, delay: 0.05 } }
+                // Height uses snappy: it lands without overshoot (an overshooting panel
+                // shows a gap under its content) at about the speed smooth had.
+                transition: m.reduced ? m.spring("smooth") : { height: spring.snappy, opacity: { ...fade.in, delay: 0.05 } }
               },
-              exit: { height: 0, opacity: 0, transition: m.reduced ? m.exit() : { height: exit.panel, opacity: { duration: 0.1 } } },
+              exit: { height: 0, opacity: 0, transition: m.reduced ? m.exit() : { height: exit.panel, opacity: exit.quick } },
               children: /* @__PURE__ */ jsxRuntime.jsx("div", { className: "px-4 pb-4 pt-1 text-sm text-neutral-600 dark:text-neutral-300", children: item.content })
             }
           ) })
@@ -4544,10 +4596,15 @@ function focusables(root) {
     (el) => !el.hasAttribute("inert") && el.getClientRects().length > 0
   );
 }
+function deepActiveElement() {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
 function useFocusTrap(ref, active, initialFocus) {
   React9.useEffect(() => {
     if (!active) return;
-    const previous = document.activeElement;
+    const previous = deepActiveElement();
     const root = ref.current;
     const raf = requestAnimationFrame(() => {
       if (!root) return;
@@ -4564,7 +4621,7 @@ function useFocusTrap(ref, active, initialFocus) {
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const current = document.activeElement;
+      const current = deepActiveElement();
       if (e.shiftKey && (current === first || !root.contains(current))) {
         e.preventDefault();
         last.focus();
@@ -4577,7 +4634,7 @@ function useFocusTrap(ref, active, initialFocus) {
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKeyDown);
-      if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, [active, ref, initialFocus]);
 }
@@ -4620,12 +4677,13 @@ function useEscape(active, onEscape) {
     const onKeyDown = (e) => {
       if (e.key === "Escape" && escapeStack[escapeStack.length - 1] === handler && !e.isComposing) {
         e.preventDefault();
+        e.stopPropagation();
         handler();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
       const i = escapeStack.lastIndexOf(handler);
       if (i >= 0) escapeStack.splice(i, 1);
     };
@@ -4729,28 +4787,30 @@ function getFixedPositionStyles(pos, triggerPos) {
         position: "fixed",
         left: triggerPos.x + triggerPos.width / 2,
         top: triggerPos.y - TOOLTIP_OFFSET,
-        transform: "translate(-50%, -100%)"
+        x: "-50%",
+        y: "-100%"
       };
     case "bottom":
       return {
         position: "fixed",
         left: triggerPos.x + triggerPos.width / 2,
         top: triggerPos.y + triggerPos.height + TOOLTIP_OFFSET,
-        transform: "translateX(-50%)"
+        x: "-50%"
       };
     case "left":
       return {
         position: "fixed",
         left: triggerPos.x - TOOLTIP_OFFSET,
         top: triggerPos.y + triggerPos.height / 2,
-        transform: "translate(-100%, -50%)"
+        x: "-100%",
+        y: "-50%"
       };
     case "right":
       return {
         position: "fixed",
         left: triggerPos.x + triggerPos.width + TOOLTIP_OFFSET,
         top: triggerPos.y + triggerPos.height / 2,
-        transform: "translateY(-50%)"
+        y: "-50%"
       };
   }
 }
@@ -4783,6 +4843,10 @@ function Tooltip({
 }) {
   const prefersReducedMotion = framerMotion.useReducedMotion();
   const [visible, setVisible] = React9.useState(false);
+  const [mounted, setMounted] = React9.useState(false);
+  React9.useEffect(() => {
+    setMounted(true);
+  }, []);
   const [resolvedPos, setResolvedPos] = React9.useState(position);
   const [cursorPos, setCursorPos] = React9.useState({ x: 0, y: 0 });
   const [triggerPos, setTriggerPos] = React9.useState({ x: 0, y: 0, width: 0, height: 0 });
@@ -4794,8 +4858,10 @@ function Tooltip({
         const rect = triggerRef.current.getBoundingClientRect();
         setResolvedPos(getFlippedPosition(position, rect));
         setTriggerPos({
-          x: rect.left + window.scrollX,
-          y: rect.top + window.scrollY,
+          // Viewport coordinates: the tooltip is position: fixed, so adding
+          // the page scroll here pushed it off-screen on long pages.
+          x: rect.left,
+          y: rect.top,
           width: rect.width,
           height: rect.height
         });
@@ -4810,14 +4876,17 @@ function Tooltip({
   const handleMouseMove = React9.useCallback(
     (e) => {
       if (followCursor) {
-        setCursorPos({
-          x: e.pageX,
-          y: e.pageY
-        });
+        setCursorPos({ x: e.clientX, y: e.clientY });
       }
     },
     [followCursor]
   );
+  React9.useEffect(() => {
+    if (!visible) return;
+    const hide = () => setVisible(false);
+    window.addEventListener("scroll", hide, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", hide, { capture: true });
+  }, [visible]);
   React9.useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -4841,8 +4910,7 @@ function Tooltip({
   const followCursorStyle = followCursor ? {
     position: "fixed",
     left: cursorPos.x + 12,
-    top: cursorPos.y - 8,
-    transform: "none"
+    top: cursorPos.y - 8
   } : getFixedPositionStyles(resolvedPos, triggerPos);
   return /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
     /* @__PURE__ */ jsxRuntime.jsx(
@@ -4856,8 +4924,8 @@ function Tooltip({
         children
       }
     ),
-    /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { children: visible && typeof window !== "undefined" && reactDom.createPortal(
-      /* @__PURE__ */ jsxRuntime.jsxs(
+    mounted && reactDom.createPortal(
+      /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { children: visible && /* @__PURE__ */ jsxRuntime.jsxs(
         framerMotion.motion.div,
         {
           role: "tooltip",
@@ -4872,8 +4940,8 @@ function Tooltip({
           exit: "exit",
           transition: {
             ...springs3.smooth,
-            // Exit should be instant — tween override
-            opacity: { duration: 0.1 }
+            // Opacity as a tween: a spring would fade the exit too slowly.
+            opacity: exit.quick
           },
           children: [
             content,
@@ -4886,10 +4954,11 @@ function Tooltip({
               }
             )
           ]
-        }
-      ),
+        },
+        "tip"
+      ) }),
       document.body
-    ) })
+    )
   ] });
 }
 var springs4 = {
@@ -4904,6 +4973,11 @@ function Dropdown({
 }) {
   const prefersReducedMotion = framerMotion.useReducedMotion();
   const [open, setOpen] = React9.useState(false);
+  const menuRef = React9.useRef(null);
+  const [mounted, setMounted] = React9.useState(false);
+  React9.useEffect(() => {
+    setMounted(true);
+  }, []);
   const [focusedIndex, setFocusedIndex] = React9.useState(-1);
   const [triggerPos, setTriggerPos] = React9.useState({ x: 0, y: 0, width: 0, height: 0 });
   const containerRef = React9.useRef(null);
@@ -4912,16 +4986,33 @@ function Dropdown({
   React9.useEffect(() => {
     if (!open) return;
     const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      const target = e.target;
+      if (menuRef.current?.contains(target)) return;
+      if (containerRef.current && !containerRef.current.contains(target)) {
         setOpen(false);
       }
     };
+    const handleKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const handleScroll = (e) => {
+      if (menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    window.addEventListener("scroll", handleScroll, { passive: true, capture: true });
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+      window.removeEventListener("scroll", handleScroll, { capture: true });
+    };
   }, [open]);
-  React9.useEffect(() => {
+  const [wasOpen, setWasOpen] = React9.useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (!open) setFocusedIndex(-1);
-  }, [open]);
+  }
   React9.useEffect(() => {
     if (focusedIndex >= 0 && itemRefs.current[focusedIndex]) {
       itemRefs.current[focusedIndex]?.focus();
@@ -4980,8 +5071,9 @@ function Dropdown({
       if (!prev && triggerRef.current) {
         const rect = triggerRef.current.getBoundingClientRect();
         setTriggerPos({
-          x: rect.left + window.scrollX,
-          y: rect.top + window.scrollY,
+          // Viewport coordinates: the menu is position: fixed.
+          x: rect.left,
+          y: rect.top,
           width: rect.width,
           height: rect.height
         });
@@ -5025,10 +5117,11 @@ function Dropdown({
             children: trigger
           }
         ),
-        /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { children: open && typeof window !== "undefined" && reactDom.createPortal(
-          /* @__PURE__ */ jsxRuntime.jsx(
+        mounted && reactDom.createPortal(
+          /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { children: open && /* @__PURE__ */ jsxRuntime.jsx(
             framerMotion.motion.div,
             {
+              ref: menuRef,
               role: "menu",
               className: `fixed z-[9999] min-w-[180px] rounded-[8px] bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-lg py-1 ${className}`,
               style: {
@@ -5082,10 +5175,11 @@ function Dropdown({
                   }
                 )
               ] }, index))
-            }
-          ),
+            },
+            "menu"
+          ) }),
           document.body
-        ) })
+        )
       ]
     }
   );
@@ -5323,7 +5417,7 @@ function Skeleton({
     {
       initial: { opacity: 1 },
       exit: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 },
-      transition: { duration: 0.15 },
+      transition: fade.out,
       className,
       children: [
         variant === "avatar" && /* @__PURE__ */ jsxRuntime.jsx(
@@ -5531,7 +5625,7 @@ function NavMenu({
   return /* @__PURE__ */ jsxRuntime.jsx(
     "nav",
     {
-      className: `flex items-center gap-1 p-1 rounded-[8px] bg-neutral-100 dark:bg-neutral-900 ${className}`,
+      className: `flex max-w-full items-center gap-1 overflow-x-auto rounded-[8px] bg-neutral-100 p-1 [scrollbar-width:none] dark:bg-neutral-900 ${className}`,
       onMouseLeave: () => setHoveredId(null),
       children: items.map((item) => {
         const isActive = item.id === activeId;
@@ -5540,7 +5634,7 @@ function NavMenu({
           "button",
           {
             className: `
-              relative px-4 py-2 text-sm font-medium rounded-[6px]
+              relative shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 text-sm font-medium rounded-[6px]
               transition-none outline-none
               ${isActive ? "text-neutral-900 dark:text-neutral-100" : "text-neutral-500 dark:text-neutral-400"}
             `,
@@ -5910,7 +6004,6 @@ function ContextMenu({ children, items, disabled = false, className = "" }) {
     if (disabled) return;
     e.preventDefault();
     e.stopPropagation();
-    e.target.getBoundingClientRect();
     const x = e.clientX;
     const y = e.clientY;
     setPosition({ x, y });
@@ -5940,7 +6033,7 @@ function ContextMenu({ children, items, disabled = false, className = "" }) {
       document.removeEventListener("scroll", handleScroll, true);
     };
   }, [isOpen]);
-  React9.useEffect(() => {
+  React9.useLayoutEffect(() => {
     if (!isOpen || !menuRef.current) return;
     const menu2 = menuRef.current;
     const rect = menu2.getBoundingClientRect();
@@ -6234,15 +6327,14 @@ function Popover({
   const hoverTimeoutRef = React9.useRef(void 0);
   const isControlled = controlledOpen !== void 0;
   const isOpen = isControlled ? controlledOpen : internalOpen;
-  const setOpen = (open) => {
-    if (isControlled) {
+  const setOpen = React9.useCallback(
+    (open) => {
+      if (!isControlled) setInternalOpen(open);
       onOpenChange?.(open);
-    } else {
-      setInternalOpen(open);
-      onOpenChange?.(open);
-    }
-  };
-  const calculatePosition = () => {
+    },
+    [isControlled, onOpenChange]
+  );
+  const calculatePosition = React9.useCallback(() => {
     if (!triggerRef.current || !popoverRef.current) return;
     const triggerRect = triggerRef.current.getBoundingClientRect();
     const popoverRect = popoverRef.current.getBoundingClientRect();
@@ -6311,12 +6403,12 @@ function Popover({
     y = Math.max(8, Math.min(y, viewport.height - popoverRect.height - 8));
     setPosition({ x, y });
     setActualPlacement(finalPlacement);
-  };
+  }, [placement, offset]);
   React9.useEffect(() => {
     if (isOpen) {
       calculatePosition();
     }
-  }, [isOpen, placement]);
+  }, [isOpen, calculatePosition]);
   React9.useEffect(() => {
     if (!isOpen || !closeOnOutsideClick) return;
     const handleClickOutside = (e) => {
@@ -6326,7 +6418,7 @@ function Popover({
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen, closeOnOutsideClick]);
+  }, [isOpen, closeOnOutsideClick, setOpen]);
   React9.useEffect(() => {
     if (!isOpen || !closeOnEscape) return;
     const handleKeyDown = (e) => {
@@ -6336,7 +6428,7 @@ function Popover({
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, closeOnEscape]);
+  }, [isOpen, closeOnEscape, setOpen]);
   React9.useEffect(() => {
     if (!isOpen) return;
     const handleScroll = () => {
@@ -6350,7 +6442,7 @@ function Popover({
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleScroll);
     };
-  }, [isOpen]);
+  }, [isOpen, calculatePosition]);
   const handleClick = () => {
     if (trigger === "click") {
       setOpen(!isOpen);
@@ -6597,13 +6689,9 @@ function Stepper({
             initial: "enter",
             animate: "center",
             exit: "exit",
-            transition: prefersReducedMotion ? { duration: 0.1 } : {
+            transition: prefersReducedMotion ? reducedTransition : {
               x: spring.smooth,
-              opacity: {
-                duration: 0.25,
-                ease: [0.25, 0.1, 0.25, 1]
-                // Custom eased curve
-              }
+              opacity: fade.in
             },
             children: steps[current]?.content
           },
@@ -6679,9 +6767,9 @@ function TagPill({
       transition: {
         layout: spring.smooth,
         scale: springs9.snappy,
-        opacity: { duration: 0.15, ease: "easeOut" },
+        opacity: fade.in,
         y: springs9.snappy,
-        filter: { duration: 0.1 },
+        filter: fade.in,
         delay: index * 0.02
       },
       className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 shrink-0",
@@ -6803,7 +6891,7 @@ function MultiSelect({
                     if (inputValue.trim()) addTag(inputValue);
                   },
                   placeholder: tags.length === 0 ? placeholder : "",
-                  className: "flex-1 min-w-[100px] bg-transparent outline-none text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400"
+                  className: "flex-1 min-w-[100px] bg-transparent outline-none text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-500 dark:placeholder:text-neutral-500"
                 }
               )
             ]
@@ -6832,7 +6920,7 @@ function MultiSelect({
             ))
           }
         ) }),
-        maxTags && /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "mt-1 text-[10px] text-neutral-400 text-right", children: [
+        maxTags && /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "mt-1 text-[10px] text-neutral-500 text-right", children: [
           tags.length,
           "/",
           maxTags
@@ -6964,6 +7052,11 @@ function DateRangePicker({
   const [dropdownPos, setDropdownPos] = React9.useState({ x: 0, y: 0, width: 0 });
   const ref = React9.useRef(null);
   const triggerRef = React9.useRef(null);
+  const dropdownRef = React9.useRef(null);
+  const [mounted, setMounted] = React9.useState(false);
+  React9.useEffect(() => {
+    setMounted(true);
+  }, []);
   const today = React9.useMemo(() => /* @__PURE__ */ new Date(), []);
   const [viewYear, setViewYear] = React9.useState(range.start?.getFullYear() ?? today.getFullYear());
   const [viewMonth, setViewMonth] = React9.useState(range.start?.getMonth() ?? today.getMonth());
@@ -7008,30 +7101,55 @@ function DateRangePicker({
   );
   React9.useEffect(() => {
     const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) {
+      const t = e.target;
+      if (ref.current?.contains(t) || dropdownRef.current?.contains(t)) return;
+      setOpen(false);
+      setSelecting(null);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
         setOpen(false);
         setSelecting(null);
+        triggerRef.current?.focus();
       }
     };
-    if (open) document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-  const handleOpen = React9.useCallback(() => {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setDropdownPos({
-        x: rect.left + window.scrollX,
-        y: rect.bottom + window.scrollY + 8,
-        width: rect.width
-      });
+    if (open) {
+      document.addEventListener("mousedown", handler);
+      document.addEventListener("keydown", onKey);
     }
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const place = React9.useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const height = dropdownRef.current?.offsetHeight ?? 340;
+    const below = rect.bottom + 8;
+    const y = below + height > window.innerHeight && rect.top - 8 - height > 0 ? rect.top - 8 - height : below;
+    setDropdownPos({ x: Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8), y, width: rect.width });
+  }, []);
+  React9.useEffect(() => {
+    if (!open) return;
+    const raf = requestAnimationFrame(place);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, place]);
+  const handleOpen = React9.useCallback(() => {
+    place();
     setOpen(true);
     setSelecting("start");
     if (range.start) {
       setViewYear(range.start.getFullYear());
       setViewMonth(range.start.getMonth());
     }
-  }, [range]);
+  }, [range, place]);
   return /* @__PURE__ */ jsxRuntime.jsxs("div", { ref, className: `relative inline-block ${className}`, children: [
     /* @__PURE__ */ jsxRuntime.jsxs(
       framerMotion.motion.button,
@@ -7039,17 +7157,19 @@ function DateRangePicker({
         ref: triggerRef,
         type: "button",
         onClick: handleOpen,
+        "aria-haspopup": "dialog",
+        "aria-expanded": open,
         className: "flex items-center gap-2 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm cursor-pointer hover:border-neutral-400 dark:hover:border-neutral-500 transition-colors min-w-[280px]",
         whileTap: prefersReducedMotion ? void 0 : { scale: 0.98 },
         transition: springs10.quick,
         children: [
-          /* @__PURE__ */ jsxRuntime.jsxs("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", className: "text-neutral-400 shrink-0", children: [
+          /* @__PURE__ */ jsxRuntime.jsxs("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", className: "text-neutral-500 shrink-0", children: [
             /* @__PURE__ */ jsxRuntime.jsx("rect", { x: "2", y: "3", width: "12", height: "11", rx: "2", stroke: "currentColor", strokeWidth: "1.2" }),
             /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M2 7h12M5 1v4M11 1v4", stroke: "currentColor", strokeWidth: "1.2", strokeLinecap: "round" })
           ] }),
-          /* @__PURE__ */ jsxRuntime.jsx("span", { className: range.start ? "text-neutral-900 dark:text-neutral-100" : "text-neutral-400", children: range.start ? formatDate(range.start) : placeholder?.start ?? "Start date" }),
-          /* @__PURE__ */ jsxRuntime.jsx("span", { className: "text-neutral-300 dark:text-neutral-600", children: "\u2192" }),
-          /* @__PURE__ */ jsxRuntime.jsx("span", { className: range.end ? "text-neutral-900 dark:text-neutral-100" : "text-neutral-400", children: range.end ? formatDate(range.end) : placeholder?.end ?? "End date" })
+          /* @__PURE__ */ jsxRuntime.jsx("span", { className: range.start ? "text-neutral-900 dark:text-neutral-100" : "text-neutral-500 dark:text-neutral-400", children: range.start ? formatDate(range.start) : placeholder?.start ?? "Start date" }),
+          /* @__PURE__ */ jsxRuntime.jsx("span", { className: "text-neutral-400 dark:text-neutral-500", children: "\u2192" }),
+          /* @__PURE__ */ jsxRuntime.jsx("span", { className: range.end ? "text-neutral-900 dark:text-neutral-100" : "text-neutral-500 dark:text-neutral-400", children: range.end ? formatDate(range.end) : placeholder?.end ?? "End date" })
         ]
       }
     ),
@@ -7062,10 +7182,13 @@ function DateRangePicker({
         transition: springs10.snappy
       }
     ),
-    /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { children: open && typeof window !== "undefined" && reactDom.createPortal(
-      /* @__PURE__ */ jsxRuntime.jsxs(
+    mounted && reactDom.createPortal(
+      /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { children: open && /* @__PURE__ */ jsxRuntime.jsxs(
         framerMotion.motion.div,
         {
+          ref: dropdownRef,
+          role: "dialog",
+          "aria-label": "Choose a date range",
           initial: prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -8, scale: 0.96 },
           animate: { opacity: 1, y: 0, scale: 1 },
           exit: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 },
@@ -7093,10 +7216,11 @@ function DateRangePicker({
             ),
             selecting && /* @__PURE__ */ jsxRuntime.jsx("div", { className: "px-3 pb-2 text-[10px] text-neutral-400 text-center", children: selecting === "start" ? "Select start date" : "Select end date" })
           ]
-        }
-      ),
+        },
+        "calendar"
+      ) }),
       document.body
-    ) })
+    )
   ] });
 }
 DateRangePicker.displayName = "DateRangePicker";
@@ -7135,7 +7259,7 @@ function TimeInput({
   return /* @__PURE__ */ jsxRuntime.jsxs(
     framerMotion.motion.label,
     {
-      className: "flex flex-col gap-1",
+      className: "flex min-w-0 flex-1 flex-col gap-1 sm:flex-none",
       initial: reduced ? false : { opacity: 0, scale: 0.95 },
       animate: { opacity: 1, scale: 1 },
       transition: springs11.quick,
@@ -7147,7 +7271,7 @@ function TimeInput({
             type: "time",
             value,
             onChange: (e) => onChange(e.target.value),
-            className: "px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-blue-500/40 transition-shadow w-[110px] tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-70 [&::-webkit-calendar-picker-indicator]:dark:invert [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:hover:opacity-100"
+            className: "px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-blue-500/40 transition-shadow w-full sm:w-[8.75rem] tabular-nums max-sm:px-2 max-sm:[&::-webkit-calendar-picker-indicator]:hidden dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
           }
         )
       ]
@@ -7171,14 +7295,14 @@ function SlotRow({
       exit: reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9, height: 0, marginTop: 0 },
       transition: {
         layout: springs11.smooth,
-        opacity: { duration: 0.15 },
+        opacity: fade.out,
         scale: springs11.quick,
         y: springs11.quick,
         height: springs11.smooth,
         // Stagger entrance based on index
         delay: index * 0.05
       },
-      className: "flex items-end gap-3",
+      className: "flex items-end gap-2 sm:gap-3",
       children: [
         /* @__PURE__ */ jsxRuntime.jsx(
           TimeInput,
@@ -7189,7 +7313,7 @@ function SlotRow({
             reduced
           }
         ),
-        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "text-neutral-400 dark:text-neutral-500 pb-2 text-sm", children: "\u2192" }),
+        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "shrink-0 text-neutral-400 dark:text-neutral-500 pb-2 text-sm", children: "\u2192" }),
         /* @__PURE__ */ jsxRuntime.jsx(
           TimeInput,
           {
@@ -7250,9 +7374,10 @@ function DayRow({
             initial: reduced ? false : { height: 0, opacity: 0 },
             animate: { height: "auto", opacity: 1 },
             exit: { height: 0, opacity: 0 },
-            transition: reduced ? { duration: 0.1 } : {
-              height: springs11.smooth,
-              opacity: { duration: 0.2, ease: "easeOut" }
+            transition: reduced ? reducedTransition : {
+              // Sizes never overshoot: snappy lands without a gap.
+              height: springs11.snappy,
+              opacity: fade.in
             },
             className: "overflow-hidden",
             children: /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "px-4 pb-4 pt-1 border-t border-neutral-100 dark:border-neutral-800", children: [
@@ -7444,7 +7569,7 @@ function CodeBlock({ code, label = "Code" }) {
         initial: { height: 0, opacity: 0, y: -4 },
         animate: { height: "auto", opacity: 1, y: 0 },
         exit: { height: 0, opacity: 0, y: -4 },
-        transition: SPRING,
+        transition: spring.gentle,
         className: "overflow-hidden",
         children: /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative mt-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 group", children: [
           /* @__PURE__ */ jsxRuntime.jsx("div", { className: "absolute top-2 right-2 flex gap-1.5", children: /* @__PURE__ */ jsxRuntime.jsx(
@@ -7462,8 +7587,49 @@ function CodeBlock({ code, label = "Code" }) {
     ) })
   ] });
 }
+var TOKEN = new RegExp(
+  [
+    String.raw`(\/\/[^\n]*|\/\*[\s\S]*?\*\/)`,
+    // 1 comment
+    String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`(?:[^`\\\\]|\\\\.)*`)",
+    // 2 string
+    String.raw`(<\/?)([A-Za-z][\w.]*)`,
+    // 3 bracket, 4 tag name
+    String.raw`\b(const|let|var|function|return|if|else|for|while|class|export|import|from|default|type|interface|extends|implements|new|async|await)\b`,
+    // 5 keyword
+    String.raw`\b(true|false|null|undefined)\b`,
+    // 6 literal
+    String.raw`\b(\d+(?:\.\d+)?)\b`,
+    // 7 number
+    String.raw`([A-Za-z_$][\w$-]*)(?=\s*=(?!=))`,
+    // 8 attribute / assignment
+    String.raw`([A-Za-z_$][\w$]*)(?=\s*:)`
+    // 9 property
+  ].join("|"),
+  "g"
+);
 function highlightTSX(code) {
-  return code.replace(/(<\/?)([A-Z][a-zA-Z0-9]*|[a-z]+)(\s|>)/g, '$1<span class="token-tag">$2</span>$3').replace(/(\s)([a-zA-Z-]+)(=)/g, '$1<span class="token-attr">$2</span>$3').replace(/"([^"]*)"/g, '"<span class="token-string">$1</span>"').replace(/'([^']*)'/g, `'<span class="token-string">$1</span>'`).replace(/`([^`]*)`/g, '`<span class="token-template">$1</span>`').replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="token-number">$1</span>').replace(/\b(const|let|var|function|return|if|else|for|while|class|export|import|from|default|type|interface|extends|implements)\b/g, '<span class="token-keyword">$1</span>').replace(/\b(true|false|null|undefined)\b/g, '<span class="token-boolean">$1</span>').replace(/\/\*[\s\S]*?\*\//g, '<span class="token-comment">$&</span>').replace(/\/\/.*$/gm, '<span class="token-comment">$&</span>').replace(/(\w+)(\s*:)/g, '<span class="token-property">$1</span>$2').replace(/\{([^}]*)\}/g, '{<span class="token-expression">$1</span>}');
+  const out = [];
+  let last = 0;
+  let m;
+  const push = (cls, text) => out.push(/* @__PURE__ */ jsxRuntime.jsx("span", { className: `token-${cls}`, children: text }, out.length));
+  TOKEN.lastIndex = 0;
+  while (m = TOKEN.exec(code)) {
+    if (m.index > last) out.push(code.slice(last, m.index));
+    if (m[1]) push("comment", m[1]);
+    else if (m[2]) push("string", m[2]);
+    else if (m[3]) {
+      out.push(m[3]);
+      push("tag", m[4]);
+    } else if (m[5]) push("keyword", m[5]);
+    else if (m[6]) push("boolean", m[6]);
+    else if (m[7]) push("number", m[7]);
+    else if (m[8]) push("attr", m[8]);
+    else if (m[9]) push("property", m[9]);
+    last = TOKEN.lastIndex;
+  }
+  if (last < code.length) out.push(code.slice(last));
+  return out;
 }
 function CodeDisplay({ title, code, language = "tsx" }) {
   const [copied, setCopied] = React9.useState(false);
@@ -7473,16 +7639,14 @@ function CodeDisplay({ title, code, language = "tsx" }) {
     return () => clearTimeout(t);
   }, [copied]);
   const highlightedCode = React9.useMemo(() => {
-    if (language === "tsx" || language === "jsx") {
-      return highlightTSX(code);
-    }
-    return code;
+    if (language === "tsx" || language === "jsx") return highlightTSX(code);
+    return [code];
   }, [code, language]);
   const handleCopy = React9.useCallback(async () => {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-    } catch (err) {
+    } catch {
       const textArea = document.createElement("textarea");
       textArea.value = code;
       document.body.appendChild(textArea);
@@ -7493,9 +7657,9 @@ function CodeDisplay({ title, code, language = "tsx" }) {
       setCopied(true);
     }
   }, [code]);
-  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "space-y-4", children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "w-full min-w-0 max-w-full space-y-4", children: [
     /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex items-center justify-between", children: [
-      /* @__PURE__ */ jsxRuntime.jsx("h2", { className: "text-lg font-semibold text-white", children: title }),
+      /* @__PURE__ */ jsxRuntime.jsx("h2", { className: "text-lg font-semibold text-neutral-900 dark:text-white", children: title }),
       /* @__PURE__ */ jsxRuntime.jsx(
         framerMotion.motion.button,
         {
@@ -7509,13 +7673,7 @@ function CodeDisplay({ title, code, language = "tsx" }) {
     /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative", children: [
       /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "bg-neutral-950 border border-neutral-800 rounded-lg overflow-hidden", children: [
         /* @__PURE__ */ jsxRuntime.jsx("div", { className: "px-4 py-2 bg-neutral-900 border-b border-neutral-800", children: /* @__PURE__ */ jsxRuntime.jsx("span", { className: "text-xs font-mono text-neutral-400 uppercase", children: language }) }),
-        /* @__PURE__ */ jsxRuntime.jsx("div", { className: "p-4 overflow-x-auto", children: /* @__PURE__ */ jsxRuntime.jsx("pre", { className: "text-sm font-mono text-neutral-200 leading-relaxed", children: /* @__PURE__ */ jsxRuntime.jsx(
-          "code",
-          {
-            dangerouslySetInnerHTML: { __html: highlightedCode },
-            className: "syntax-highlight"
-          }
-        ) }) })
+        /* @__PURE__ */ jsxRuntime.jsx("div", { className: "max-w-full overflow-x-auto p-4", children: /* @__PURE__ */ jsxRuntime.jsx("pre", { className: "text-sm font-mono text-neutral-200 leading-relaxed", children: /* @__PURE__ */ jsxRuntime.jsx("code", { className: "syntax-highlight", children: highlightedCode }) }) })
       ] }),
       copied && /* @__PURE__ */ jsxRuntime.jsx(
         framerMotion.motion.div,
@@ -7591,8 +7749,11 @@ function MagneticButton({
       ref,
       className: `inline-block ${className}`,
       style: { x: springX, y: springY },
-      onMouseMove: handleMouseMove,
-      onMouseLeave: handleMouseLeave,
+      onPointerMove: handleMouseMove,
+      onPointerDown: handleMouseMove,
+      onPointerLeave: handleMouseLeave,
+      onPointerUp: (e) => e.pointerType !== "mouse" && handleMouseLeave(),
+      onPointerCancel: handleMouseLeave,
       ...props,
       children
     }
@@ -7604,7 +7765,7 @@ function GlowCard({
   borderGlow = false,
   glowColor,
   glowSize = 200,
-  glowOpacity = 0.15
+  glowOpacity
 }) {
   const ref = React9.useRef(null);
   const prefersReducedMotion = framerMotion.useReducedMotion();
@@ -7612,7 +7773,8 @@ function GlowCard({
   const mouseY = framerMotion.useMotionValue(-glowSize);
   const defaultColor = glowColor || "rgba(99,102,241,0.6)";
   const surfaceGlow = framerMotion.useMotionTemplate`radial-gradient(${glowSize}px circle at ${mouseX}px ${mouseY}px, ${defaultColor}, transparent 80%)`;
-  const borderGlowBg = framerMotion.useMotionTemplate`radial-gradient(${glowSize}px circle at ${mouseX}px ${mouseY}px, ${defaultColor}, transparent 80%)`;
+  const ring = glowColor || "rgba(129,140,248,1)";
+  const ringBg = framerMotion.useMotionTemplate`radial-gradient(${glowSize * 0.6}px circle at ${mouseX}px ${mouseY}px, ${ring}, transparent 100%)`;
   const handleMouseMove = React9.useCallback(
     (e) => {
       if (prefersReducedMotion || !ref.current) return;
@@ -7631,23 +7793,48 @@ function GlowCard({
       "div",
       {
         ref,
-        className: `relative rounded-[8px] p-[1px] ${className}`,
-        onMouseMove: handleMouseMove,
-        onMouseLeave: handleMouseLeave,
+        className: `group relative rounded-[8px] border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-neutral-950 ${className}`,
+        onPointerMove: handleMouseMove,
+        onPointerDown: handleMouseMove,
+        onPointerLeave: handleMouseLeave,
+        onPointerUp: (e) => e.pointerType !== "mouse" && handleMouseLeave(),
+        onPointerCancel: handleMouseLeave,
         children: [
           /* @__PURE__ */ jsxRuntime.jsx(
             framerMotion.motion.div,
             {
-              className: "absolute inset-0 rounded-[8px] transition-opacity duration-300",
+              "aria-hidden": true,
+              className: "pointer-events-none absolute -inset-px rounded-[8px] opacity-0 transition-opacity duration-300 group-hover:opacity-100",
               style: {
-                background: borderGlowBg,
-                opacity: glowOpacity
-              },
-              "aria-hidden": true
+                background: ringBg,
+                padding: 1,
+                WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+                WebkitMaskComposite: "xor",
+                mask: "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)"
+              }
             }
           ),
-          /* @__PURE__ */ jsxRuntime.jsx("div", { className: "absolute inset-0 rounded-[8px] border border-neutral-200 dark:border-neutral-800", "aria-hidden": true }),
-          /* @__PURE__ */ jsxRuntime.jsx("div", { className: "relative rounded-[7px] bg-white dark:bg-neutral-950 p-6", children })
+          /* @__PURE__ */ jsxRuntime.jsx(
+            "div",
+            {
+              "aria-hidden": true,
+              className: "pointer-events-none absolute -inset-px opacity-0 blur-[6px] transition-opacity duration-300 group-hover:opacity-100",
+              children: /* @__PURE__ */ jsxRuntime.jsx(
+                framerMotion.motion.div,
+                {
+                  className: "h-full w-full rounded-[8px]",
+                  style: {
+                    background: ringBg,
+                    padding: 2,
+                    WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+                    WebkitMaskComposite: "xor",
+                    mask: "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)"
+                  }
+                }
+              )
+            }
+          ),
+          /* @__PURE__ */ jsxRuntime.jsx("div", { className: "relative", children })
         ]
       }
     );
@@ -7657,8 +7844,11 @@ function GlowCard({
     {
       ref,
       className: `relative overflow-hidden rounded-[8px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-6 ${className}`,
-      onMouseMove: handleMouseMove,
-      onMouseLeave: handleMouseLeave,
+      onPointerMove: handleMouseMove,
+      onPointerDown: handleMouseMove,
+      onPointerLeave: handleMouseLeave,
+      onPointerUp: (e) => e.pointerType !== "mouse" && handleMouseLeave(),
+      onPointerCancel: handleMouseLeave,
       children: [
         /* @__PURE__ */ jsxRuntime.jsx(
           framerMotion.motion.div,
@@ -7666,7 +7856,7 @@ function GlowCard({
             className: "pointer-events-none absolute inset-0 rounded-[8px]",
             style: {
               background: surfaceGlow,
-              opacity: glowOpacity
+              opacity: glowOpacity ?? 0.15
             },
             "aria-hidden": true
           }
@@ -7679,7 +7869,7 @@ function GlowCard({
 var DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 function Column({ digit }) {
   const m = useMotionPrefs();
-  return /* @__PURE__ */ jsxRuntime.jsxs("span", { className: "relative inline-block h-[1lh] overflow-hidden", style: { width: "1ch" }, children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("span", { className: "relative block h-[1lh] overflow-hidden", style: { width: "1ch" }, children: [
     /* @__PURE__ */ jsxRuntime.jsx(
       framerMotion.motion.span,
       {
@@ -7704,29 +7894,37 @@ function NumberTicker({ value, prefix = "", suffix = "", decimals = 0, commas = 
     [value, decimals, commas, locale]
   );
   const chars = formatted.split("").map((ch, i, all) => ({ ch, place: all.length - 1 - i }));
-  return /* @__PURE__ */ jsxRuntime.jsxs("span", { className: `inline-flex items-baseline ${fontSize ?? ""} ${className}`, style: { fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }, children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("span", { className: `inline-flex items-start ${fontSize ?? ""} ${className}`, style: { fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }, children: [
     /* @__PURE__ */ jsxRuntime.jsx("span", { className: "sr-only", children: `${prefix}${formatted}${suffix}` }),
-    /* @__PURE__ */ jsxRuntime.jsxs("span", { "aria-hidden": true, className: "inline-flex items-baseline", children: [
-      prefix && /* @__PURE__ */ jsxRuntime.jsx("span", { children: prefix }),
+    /* @__PURE__ */ jsxRuntime.jsxs("span", { "aria-hidden": true, className: "inline-flex items-start", children: [
+      prefix && /* @__PURE__ */ jsxRuntime.jsx("span", { className: "block h-[1lh]", children: prefix }),
       /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { initial: false, mode: "popLayout", children: chars.map(({ ch, place }) => /* @__PURE__ */ jsxRuntime.jsx(
         framerMotion.motion.span,
         {
           layout: m.reduced ? false : "position",
           initial: m.reduced ? false : { opacity: 0, y: "-40%" },
           animate: { opacity: 1, y: 0 },
-          exit: { opacity: 0, y: m.reduced ? 0 : "40%", transition: { duration: 0.12 } },
+          exit: { opacity: 0, y: m.reduced ? 0 : "40%", transition: exit.quick },
           transition: m.spring("smooth"),
-          className: "inline-block",
+          className: "block h-[1lh]",
           children: /\d/.test(ch) ? /* @__PURE__ */ jsxRuntime.jsx(Column, { digit: Number(ch) }) : /* @__PURE__ */ jsxRuntime.jsx("span", { children: ch })
         },
         `p${place}`
       )) }),
-      suffix && /* @__PURE__ */ jsxRuntime.jsx("span", { children: suffix })
+      suffix && /* @__PURE__ */ jsxRuntime.jsx("span", { className: "block h-[1lh]", children: suffix })
     ] })
   ] });
 }
 var MORPH_SPRING = spring.smooth;
 var RAY_SPRING = spring.snappy;
+function readTheme() {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+function subscribeToTheme(onChange) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
 function ModeSwitcher({
   mode: controlledMode,
   onChange,
@@ -7736,13 +7934,7 @@ function ModeSwitcher({
 }) {
   const prefersReducedMotion = framerMotion.useReducedMotion();
   const buttonRef = React9.useRef(null);
-  const [internalMode, setInternalMode] = React9.useState("light");
-  React9.useEffect(() => {
-    if (typeof document !== "undefined") {
-      const isDark2 = document.documentElement.classList.contains("dark");
-      setInternalMode(isDark2 ? "dark" : "light");
-    }
-  }, []);
+  const internalMode = React9.useSyncExternalStore(subscribeToTheme, readTheme, () => "light");
   const currentMode = controlledMode ?? internalMode;
   const isDark = currentMode === "dark";
   const toggle = React9.useCallback(() => {
@@ -7767,6 +7959,7 @@ function ModeSwitcher({
           { clipPath: `circle(0px at ${x}px ${y}px)` },
           { clipPath: `circle(${maxRadius}px at ${x}px ${y}px)` }
         ],
+        // driftkit-audit-ignore: decorative iris wipe (Web Animations API, ms)
         { duration: 500, easing: "ease-out", fill: "forwards" }
       );
       setTimeout(() => {
@@ -7777,14 +7970,14 @@ function ModeSwitcher({
       document.documentElement.classList.toggle("dark", next === "dark");
     }
     localStorage.setItem("theme", next);
-    setInternalMode(next);
     onChange?.(next);
   }, [isDark, irisWipe, prefersReducedMotion, onChange]);
   const center = 12;
   const sunRadius = isDark ? 5 : 4;
-  const maskCx = isDark ? 15 : 12;
-  const maskCy = isDark ? 7 : 12;
-  const maskRadius = isDark ? 4.5 : 0;
+  const maskCx = isDark ? 15 : 22;
+  const maskCy = isDark ? 7 : 2;
+  const maskRadius = 4.5;
+  const maskId = `moon-mask-${React9.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const rays = Array.from({ length: 8 }, (_, i) => {
     const angle = i * 45 * Math.PI / 180;
     const innerR = 6.5;
@@ -7821,12 +8014,16 @@ function ModeSwitcher({
           animate: { rotate: isDark ? 40 : 0 },
           transition: MORPH_SPRING,
           children: [
-            /* @__PURE__ */ jsxRuntime.jsx("defs", { children: /* @__PURE__ */ jsxRuntime.jsxs("mask", { id: "moon-mask", children: [
+            /* @__PURE__ */ jsxRuntime.jsx("defs", { children: /* @__PURE__ */ jsxRuntime.jsxs("mask", { id: maskId, children: [
               /* @__PURE__ */ jsxRuntime.jsx("rect", { x: "0", y: "0", width: "24", height: "24", fill: "white" }),
               /* @__PURE__ */ jsxRuntime.jsx(
                 framerMotion.motion.circle,
                 {
-                  animate: { cx: maskCx, cy: maskCy, r: maskRadius },
+                  initial: false,
+                  cx: maskCx,
+                  cy: maskCy,
+                  r: maskRadius,
+                  animate: { cx: maskCx, cy: maskCy },
                   transition: MORPH_SPRING,
                   fill: "black"
                 }
@@ -7838,7 +8035,9 @@ function ModeSwitcher({
                 cx: center,
                 cy: center,
                 fill: "currentColor",
-                mask: "url(#moon-mask)",
+                mask: `url(#${maskId})`,
+                r: sunRadius,
+                initial: false,
                 animate: { r: sunRadius },
                 transition: MORPH_SPRING,
                 className: "text-neutral-800 dark:text-neutral-100"
@@ -7847,10 +8046,11 @@ function ModeSwitcher({
             /* @__PURE__ */ jsxRuntime.jsx("g", { className: "text-neutral-800 dark:text-neutral-100", children: rays.map((ray, i) => /* @__PURE__ */ jsxRuntime.jsx(
               framerMotion.motion.line,
               {
-                x1: ray.x1,
-                y1: ray.y1,
-                x2: ray.x2,
-                y2: ray.y2,
+                initial: false,
+                x1: isDark ? center : ray.x1,
+                y1: isDark ? center : ray.y1,
+                x2: isDark ? center : ray.x2,
+                y2: isDark ? center : ray.y2,
                 stroke: "currentColor",
                 strokeWidth: 1.5,
                 strokeLinecap: "round",
@@ -7985,6 +8185,13 @@ function MorphingHamburger({
   );
 }
 var CHAR_SPRING = spring.snappy;
+function words(text) {
+  const out = [];
+  const re = /\S+/g;
+  let m;
+  while (m = re.exec(text)) out.push({ word: m[0], start: m.index });
+  return out.flatMap((w, i) => i < out.length - 1 || /\s$/.test(text) ? [w, { word: " ", start: w.start + w.word.length }] : [w]);
+}
 function Typewriter({
   text,
   speed = 50,
@@ -8004,71 +8211,69 @@ function Typewriter({
   const timerRef = React9.useRef(void 0);
   const texts = loop && loop.length > 0 ? loop : [text];
   const currentText = texts[currentTextIndex];
+  const [prevText, setPrevText] = React9.useState(text);
+  if (!loop && text !== prevText) {
+    setPrevText(text);
+    setDisplayedCount(0);
+    setIsComplete(false);
+    setPhase("idle");
+  }
+  const shownCount = prefersReducedMotion ? currentText.length : displayedCount;
+  const complete = prefersReducedMotion || isComplete;
   React9.useEffect(() => {
-    if (!loop) {
-      setDisplayedCount(0);
-      setIsComplete(false);
-      setPhase("idle");
-    }
-  }, [text, loop]);
-  React9.useEffect(() => {
-    clearTimeout(timerRef.current);
     if (prefersReducedMotion) {
-      setDisplayedCount(currentText.length);
-      setIsComplete(true);
       onComplete?.();
       return;
     }
-    if (phase === "idle") {
-      timerRef.current = setTimeout(() => setPhase("typing"), delay || 0);
-      return () => clearTimeout(timerRef.current);
-    }
-    if (phase === "typing") {
-      if (displayedCount >= currentText.length) {
-        if (loop) {
-          setPhase("pausing");
-        } else {
-          setIsComplete(true);
-          onComplete?.();
-        }
-        return;
+    const finishTyping = () => {
+      if (loop) setPhase("pausing");
+      else {
+        setIsComplete(true);
+        onComplete?.();
       }
+    };
+    if (phase === "idle") {
+      timerRef.current = setTimeout(() => {
+        if (currentText.length === 0) finishTyping();
+        else setPhase("typing");
+      }, delay || 0);
+    } else if (phase === "typing") {
       const jitter = speed * (0.7 + Math.random() * 0.6);
       timerRef.current = setTimeout(() => {
-        setDisplayedCount((c) => c + 1);
+        const next = displayedCount + 1;
+        setDisplayedCount(next);
+        if (next >= currentText.length) finishTyping();
       }, jitter);
-      return () => clearTimeout(timerRef.current);
-    }
-    if (phase === "pausing") {
+    } else if (phase === "pausing") {
       timerRef.current = setTimeout(() => setPhase("deleting"), loopPause);
-      return () => clearTimeout(timerRef.current);
-    }
-    if (phase === "deleting") {
-      if (displayedCount <= 0) {
-        setCurrentTextIndex((i) => (i + 1) % texts.length);
-        setPhase("typing");
-        return;
-      }
+    } else if (phase === "deleting") {
       timerRef.current = setTimeout(() => {
-        setDisplayedCount((c) => c - 1);
+        const next = displayedCount - 1;
+        setDisplayedCount(Math.max(0, next));
+        if (next <= 0) {
+          setCurrentTextIndex((i) => (i + 1) % texts.length);
+          setPhase("typing");
+        }
       }, speed * 0.4);
-      return () => clearTimeout(timerRef.current);
     }
-  }, [phase, displayedCount, currentText, currentTextIndex, delay, loop, loopPause, speed, texts.length, onComplete, prefersReducedMotion]);
-  const showCursor = cursor && (!isComplete || persistCursor || !!loop);
+    return () => clearTimeout(timerRef.current);
+  }, [phase, displayedCount, currentText, delay, loop, loopPause, speed, texts.length, onComplete, prefersReducedMotion]);
+  const showCursor = cursor && (!complete || persistCursor || !!loop);
   return /* @__PURE__ */ jsxRuntime.jsxs("span", { className: `inline ${className}`, "aria-label": currentText, role: "status", children: [
-    /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { mode: "popLayout", children: currentText.slice(0, displayedCount).split("").map((char, i) => /* @__PURE__ */ jsxRuntime.jsx(
-      framerMotion.motion.span,
-      {
-        initial: prefersReducedMotion ? false : { opacity: 0, y: 4 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: -2 },
-        transition: CHAR_SPRING,
-        style: { display: "inline-block", whiteSpace: "pre" },
-        children: char
-      },
-      `${currentTextIndex}-${i}-${char}`
-    )) }),
+    words(currentText.slice(0, shownCount)).map(
+      ({ word, start }) => word === " " ? /* @__PURE__ */ jsxRuntime.jsx(React9__default.default.Fragment, { children: " " }, `${currentTextIndex}-s${start}`) : /* @__PURE__ */ jsxRuntime.jsx("span", { style: { display: "inline-block", whiteSpace: "nowrap" }, children: /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { mode: "popLayout", children: word.split("").map((char, j) => /* @__PURE__ */ jsxRuntime.jsx(
+        framerMotion.motion.span,
+        {
+          initial: prefersReducedMotion ? false : { opacity: 0, y: 4 },
+          animate: { opacity: 1, y: 0 },
+          exit: { opacity: 0, y: -2 },
+          transition: CHAR_SPRING,
+          style: { display: "inline-block", whiteSpace: "pre" },
+          children: char
+        },
+        `${currentTextIndex}-${start + j}-${char}`
+      )) }) }, `${currentTextIndex}-w${start}`)
+    ),
     showCursor && /* @__PURE__ */ jsxRuntime.jsx(
       "span",
       {
@@ -8130,18 +8335,45 @@ function DockIcon({
 function MagneticDock({ items, maxScale = 1.6, magneticRange = 110, size = 44, className = "" }) {
   const m = useMotionPrefs();
   const pointerX = framerMotion.useMotionValue(Number.POSITIVE_INFINITY);
-  const max = size * maxScale;
-  return /* @__PURE__ */ jsxRuntime.jsx(
+  const wrapRef = React9.useRef(null);
+  const [fitSize, setFitSize] = React9.useState(size);
+  React9.useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const GAP = 8, PAD2 = 20, BORDER = 2;
+    const available = () => {
+      let room = Infinity;
+      for (let el = wrap; el && el !== document.body; el = el.parentElement) {
+        const cs = getComputedStyle(el);
+        room = Math.min(room, el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+      }
+      return Math.min(room, document.documentElement.clientWidth);
+    };
+    const fit = () => {
+      const room = available() - PAD2 - BORDER - GAP * (items.length - 1);
+      setFitSize(Math.max(24, Math.min(size, Math.floor(room / items.length))));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  }, [items.length, size]);
+  const base = fitSize;
+  const max = base * maxScale;
+  return /* @__PURE__ */ jsxRuntime.jsx("div", { ref: wrapRef, className: "flex w-full min-w-0 justify-center", children: /* @__PURE__ */ jsxRuntime.jsx(
     "nav",
     {
       "aria-label": "Dock",
-      onPointerMove: (e) => e.pointerType === "mouse" && pointerX.set(e.clientX),
+      onPointerMove: (e) => pointerX.set(e.clientX),
+      onPointerDown: (e) => pointerX.set(e.clientX),
       onPointerLeave: () => pointerX.set(Number.POSITIVE_INFINITY),
+      onPointerUp: (e) => e.pointerType !== "mouse" && pointerX.set(Number.POSITIVE_INFINITY),
+      onPointerCancel: () => pointerX.set(Number.POSITIVE_INFINITY),
       className: `inline-flex items-end gap-2 rounded-[18px] border border-neutral-200 bg-white/80 px-2.5 pb-2.5 pt-2.5 shadow-lg backdrop-blur-md dark:border-neutral-800 dark:bg-neutral-900/80 ${className}`,
       style: { height: max + 20 },
-      children: items.map((item) => /* @__PURE__ */ jsxRuntime.jsx(DockIcon, { item, pointerX, base: size, max, range: magneticRange, reduced: m.reduced }, item.id))
+      children: items.map((item) => /* @__PURE__ */ jsxRuntime.jsx(DockIcon, { item, pointerX, base, max, range: magneticRange, reduced: m.reduced }, item.id))
     }
-  );
+  ) });
 }
 var containerVariants = {
   hidden: { opacity: 0 },
@@ -8186,7 +8418,7 @@ var itemVariantsFade = {
   exit: {
     opacity: 0,
     filter: "blur(4px)",
-    transition: { duration: 0.15 }
+    transition: fade.out
   }
 };
 var itemVariantsSlideLeft = {
@@ -8281,8 +8513,11 @@ function ParallaxTiltCard({
     framerMotion.motion.div,
     {
       ref,
-      onMouseMove: handleMove,
-      onMouseLeave: handleLeave,
+      onPointerMove: handleMove,
+      onPointerDown: handleMove,
+      onPointerLeave: handleLeave,
+      onPointerUp: (e) => e.pointerType !== "mouse" && handleLeave(),
+      onPointerCancel: handleLeave,
       style: {
         rotateX: prefersReduced ? 0 : rotateX,
         rotateY: prefersReduced ? 0 : rotateY,
@@ -8417,7 +8652,8 @@ var rippleId = 0;
 function RippleButton({
   children,
   className = "",
-  rippleColor = "rgba(255,255,255,0.35)",
+  rippleColor = "color-mix(in srgb, currentColor 35%, transparent)",
+  colorClassName = "bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200",
   onClick,
   disabled = false
 }) {
@@ -8442,7 +8678,7 @@ function RippleButton({
     {
       onClick: handleClick,
       disabled,
-      className: `relative overflow-hidden rounded-[8px] bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-neutral-800 dark:hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed ${className}`,
+      className: `relative overflow-hidden rounded-[8px] px-5 py-2.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${colorClassName} ${className}`,
       whileTap: !disabled && !prefersReduced ? { scale: 0.95 } : {},
       transition: spring.bouncy,
       children: [
@@ -8463,8 +8699,11 @@ function RippleButton({
             onAnimationComplete: () => setRipples((prev) => prev.filter((r) => r.id !== ripple.id)),
             exit: { opacity: 0 },
             transition: {
-              scale: spring.bouncy,
-              opacity: { duration: 0.5, ease: "easeOut" }
+              // gentle, not bouncy: a fast spring filled the button in a
+              // single frame, so the ripple read as a flash, not a spread.
+              scale: spring.gentle,
+              // driftkit-audit-ignore: the ripple fades as it spreads, paced to the spring
+              opacity: { duration: 0.7, ease: "easeOut" }
             }
           },
           ripple.id
@@ -8481,48 +8720,17 @@ function GradientBorder({
   colors = ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#6366f1"]
 }) {
   const prefersReduced = framerMotion.useReducedMotion();
-  const gradientStops = colors.map((c, i) => `${c} ${i / (colors.length - 1) * 100}%`).join(", ");
+  const angle = framerMotion.useMotionValue(0);
+  const stops = colors.map((c, i) => `${c} ${i / (colors.length - 1) * 100}%`).join(", ");
+  const background = framerMotion.useMotionTemplate`conic-gradient(from ${angle}deg, ${stops})`;
+  React9.useEffect(() => {
+    if (prefersReduced) return;
+    const controls = framerMotion.animate(angle, [angle.get(), angle.get() + 360], { duration, ease: "linear", repeat: Infinity });
+    return () => controls.stop();
+  }, [angle, duration, prefersReduced]);
   return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: `relative ${className}`, children: [
-    /* @__PURE__ */ jsxRuntime.jsx(
-      framerMotion.motion.div,
-      {
-        className: "absolute inset-0 rounded-[8px] blur-md opacity-40",
-        style: {
-          background: `conic-gradient(from 0deg, ${gradientStops})`
-        },
-        animate: prefersReduced ? {} : { rotate: 360 },
-        transition: prefersReduced ? {} : {
-          duration,
-          repeat: Infinity,
-          ease: "linear",
-          repeatType: "loop"
-        },
-        "aria-hidden": true
-      }
-    ),
-    /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative overflow-hidden rounded-[8px]", style: { padding: borderWidth }, children: [
-      /* @__PURE__ */ jsxRuntime.jsx(
-        framerMotion.motion.div,
-        {
-          className: "absolute",
-          style: {
-            inset: "-50%",
-            width: "200%",
-            height: "200%",
-            background: `conic-gradient(from 0deg, ${gradientStops})`
-          },
-          animate: prefersReduced ? {} : { rotate: 360 },
-          transition: prefersReduced ? {} : {
-            duration,
-            repeat: Infinity,
-            ease: "linear",
-            repeatType: "loop"
-          },
-          "aria-hidden": true
-        }
-      ),
-      /* @__PURE__ */ jsxRuntime.jsx("div", { className: "relative rounded-[6px] bg-neutral-950 h-full", children })
-    ] })
+    /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.div, { "aria-hidden": true, className: "pointer-events-none absolute inset-0 rounded-[8px] opacity-40 blur-md", style: { background } }),
+    /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.div, { className: "relative rounded-[8px]", style: { background, padding: borderWidth }, children: /* @__PURE__ */ jsxRuntime.jsx("div", { className: "relative h-full rounded-[6px] bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100", children }) })
   ] });
 }
 function Spotlight({
@@ -8599,8 +8807,11 @@ function WobbleCard({ children, className = "" }) {
     {
       className: `rounded-[8px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden ${className}`,
       style: { rotateX: springX, rotateY: springY, transformPerspective: 600 },
-      onMouseMove: handleMouse,
-      onMouseLeave: handleLeave,
+      onPointerMove: handleMouse,
+      onPointerDown: handleMouse,
+      onPointerLeave: handleLeave,
+      onPointerUp: (e) => e.pointerType !== "mouse" && handleLeave(),
+      onPointerCancel: handleLeave,
       children
     }
   );
@@ -8612,7 +8823,7 @@ function AnimatedTabs({ items, defaultId, className = "" }) {
   const containerRef = React9.useRef(null);
   const tabRefs = React9.useRef(/* @__PURE__ */ new Map());
   const [blobStyle, setBlobStyle] = React9.useState(null);
-  const isResizing = React9.useRef(false);
+  const [isResizing, setIsResizing] = React9.useState(false);
   const resizeTimer = React9.useRef(void 0);
   const measureBlob = React9.useCallback(() => {
     const container = containerRef.current;
@@ -8630,11 +8841,11 @@ function AnimatedTabs({ items, defaultId, className = "" }) {
   }, [measureBlob]);
   React9.useEffect(() => {
     const onResize = () => {
-      isResizing.current = true;
+      setIsResizing(true);
       measureBlob();
       clearTimeout(resizeTimer.current);
       resizeTimer.current = setTimeout(() => {
-        isResizing.current = false;
+        setIsResizing(false);
       }, 150);
     };
     window.addEventListener("resize", onResize);
@@ -8651,7 +8862,7 @@ function AnimatedTabs({ items, defaultId, className = "" }) {
           className: "absolute top-1 bottom-1 rounded-[6px] bg-white dark:bg-neutral-700 shadow-sm",
           initial: false,
           animate: { x: blobStyle.left, width: blobStyle.width },
-          transition: isResizing.current ? { duration: 0 } : TAB_SPRING,
+          transition: isResizing ? { duration: 0 } : TAB_SPRING,
           style: { zIndex: 0, left: 0 }
         }
       ),
@@ -8718,7 +8929,8 @@ function CommandPalette({
   placeholder = "Type a command\u2026",
   query: externalQuery,
   onQueryChange,
-  emptyText = "No matching commands."
+  emptyText = "No matching commands.",
+  container
 }) {
   const mounted = useMounted();
   const m = useMotionPrefs();
@@ -8875,11 +9087,11 @@ function CommandPalette({
         }
       )
     ] }) }),
-    document.body
+    container ?? document.body
   );
 }
 var RADIUS = 10;
-function ExpandableCard({ preview, detail, className = "", id, label }) {
+function ExpandableCard({ preview, detail, className = "", id, label, container }) {
   const mounted = useMounted();
   const m = useMotionPrefs();
   const uid = React9.useId();
@@ -8947,7 +9159,7 @@ function ExpandableCard({ preview, detail, className = "", id, label }) {
                   className: "px-5 pb-5",
                   initial: { opacity: 0, y: m.reduced ? 0 : 6 },
                   animate: { opacity: 1, y: 0, transition: { ...m.spring("smooth"), delay: m.reduced ? 0 : 0.12 } },
-                  exit: { opacity: 0, transition: { duration: 0.08 } },
+                  exit: { opacity: 0, transition: exit.quick },
                   children: detail
                 }
               ),
@@ -8965,7 +9177,7 @@ function ExpandableCard({ preview, detail, className = "", id, label }) {
           }
         )
       ] }) }),
-      document.body
+      container ?? document.body
     )
   ] });
 }
@@ -8997,6 +9209,7 @@ function CursorTrail({ count = 8, size = 8, color = "currentColor", className = 
   const reduced = framerMotion.useReducedMotion();
   const x = framerMotion.useMotionValue(-100);
   const y = framerMotion.useMotionValue(-100);
+  const mounted = useMounted();
   React9.useEffect(() => {
     if (reduced) return;
     const move = (e) => {
@@ -9007,8 +9220,11 @@ function CursorTrail({ count = 8, size = 8, color = "currentColor", className = 
     window.addEventListener("pointermove", move, { passive: true });
     return () => window.removeEventListener("pointermove", move);
   }, [reduced, x, y]);
-  if (reduced) return null;
-  return /* @__PURE__ */ jsxRuntime.jsx("div", { className, children: Array.from({ length: count }, (_, i) => /* @__PURE__ */ jsxRuntime.jsx(TrailDot, { x, y, size, color, index: i, total: count }, i)) });
+  if (reduced || !mounted) return null;
+  return reactDom.createPortal(
+    /* @__PURE__ */ jsxRuntime.jsx("div", { className, children: Array.from({ length: count }, (_, i) => /* @__PURE__ */ jsxRuntime.jsx(TrailDot, { x, y, size, color, index: i, total: count }, i)) }),
+    document.body
+  );
 }
 function SwipeCards({ cards: initial, className = "", onSwipe, threshold = 110, labels = { left: "Nope", right: "Like" } }) {
   const m = useMotionPrefs();
@@ -9027,7 +9243,7 @@ function SwipeCards({ cards: initial, className = "", onSwipe, threshold = 110, 
     onSwipe?.(top.id, direction);
   };
   const visible = cards.slice(0, 3);
-  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: `flex flex-col items-center gap-5 ${className}`, children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: `flex w-full max-w-[22rem] flex-col items-center gap-5 ${className}`, children: [
     /* @__PURE__ */ jsxRuntime.jsxs(
       "div",
       {
@@ -9039,7 +9255,7 @@ function SwipeCards({ cards: initial, className = "", onSwipe, threshold = 110, 
           if (e.key === "ArrowLeft") decide("left");
           if (e.key === "ArrowRight") decide("right");
         },
-        className: "relative h-[300px] w-full max-w-sm rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-4",
+        className: "relative mb-6 h-[300px] w-full rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-4",
         children: [
           /* @__PURE__ */ jsxRuntime.jsx(framerMotion.AnimatePresence, { custom: exitDir, children: visible.map((card, i) => /* @__PURE__ */ jsxRuntime.jsx(
             SwipeCard,
@@ -9098,13 +9314,13 @@ function SwipeCard({
       style: { x, rotate, transformOrigin: "50% 120%", zIndex: 10 - depth, touchAction: "pan-y" },
       initial: reduced ? { opacity: 0 } : { scale: 0.9, y: 24, opacity: 0 },
       animate: { scale: 1 - depth * 0.05, y: depth * 10, opacity: depth > 2 ? 0 : 1, transition: spring.smooth },
-      exit: reduced ? { opacity: 0, transition: { duration: 0.12 } } : "thrown",
+      exit: reduced ? { opacity: 0, transition: reducedTransition } : "thrown",
       variants: {
         thrown: (c) => ({
           x: c.dir * 520,
           rotate: c.dir * 22,
           opacity: 0,
-          transition: { x: { ...spring.smooth, velocity: c.velocity }, rotate: spring.smooth, opacity: { duration: 0.25, delay: 0.05 } }
+          transition: { x: { ...spring.smooth, velocity: c.velocity }, rotate: spring.smooth, opacity: { ...exit.panel, delay: 0.05 } }
         })
       },
       drag: isTop && !reduced ? "x" : false,
@@ -9115,114 +9331,145 @@ function SwipeCard({
       children: /* @__PURE__ */ jsxRuntime.jsxs("div", { className: `relative h-full select-none overflow-hidden rounded-[12px] border border-neutral-200 bg-white p-6 shadow-lg dark:border-neutral-800 dark:bg-neutral-900 ${isTop && !reduced ? "cursor-grab active:cursor-grabbing" : ""}`, children: [
         card.content,
         isTop && /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
-          /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.span, { style: { opacity: rightLabel }, className: "pointer-events-none absolute left-5 top-5 -rotate-12 rounded-[6px] border-2 border-green-500 px-2 py-0.5 text-sm font-bold uppercase tracking-wide text-green-600", children: labels.right }),
-          /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.span, { style: { opacity: leftLabel }, className: "pointer-events-none absolute right-5 top-5 rotate-12 rounded-[6px] border-2 border-red-500 px-2 py-0.5 text-sm font-bold uppercase tracking-wide text-red-600", children: labels.left })
+          /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.span, { style: { opacity: rightLabel }, className: "pointer-events-none absolute left-5 top-5 z-10 -rotate-12 rounded-[6px] border-2 border-green-500 bg-white/95 px-2.5 py-0.5 text-base font-bold uppercase tracking-wide text-green-600 dark:bg-neutral-900/95 dark:text-green-400", children: labels.right }),
+          /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.span, { style: { opacity: leftLabel }, className: "pointer-events-none absolute right-5 top-5 z-10 rotate-12 rounded-[6px] border-2 border-red-500 bg-white/95 px-2.5 py-0.5 text-base font-bold uppercase tracking-wide text-red-600 dark:bg-neutral-900/95 dark:text-red-400", children: labels.left })
         ] })
       ] })
     }
   );
 }
-function LiquidButton({
-  children,
-  className = "",
-  onClick,
-  color = "#3b82f6"
-}) {
+var PAD = 18;
+function LiquidButton({ children, className = "", onClick, color = "#6366f1" }) {
   const ref = React9.useRef(null);
-  const mouseX = framerMotion.useMotionValue(0.5);
-  const mouseY = framerMotion.useMotionValue(0.5);
-  const isHovered = framerMotion.useMotionValue(0);
-  const filterId = React9.useId();
-  const hoverSpring = framerMotion.useSpring(isHovered, { stiffness: 300, damping: 20 });
-  const xSpring = framerMotion.useSpring(mouseX, { stiffness: 200, damping: 15 });
-  const ySpring = framerMotion.useSpring(mouseY, { stiffness: 200, damping: 15 });
-  const blobPath = framerMotion.useTransform(
-    [xSpring, ySpring, hoverSpring],
-    ([x, y, h]) => {
-      const stretch = h * 8;
-      const dx = (x - 0.5) * stretch * 0.5;
-      const dy = (y - 0.5) * stretch * 0.5;
-      const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
-      const x1 = clamp(50 + dx, 10, 90);
-      const y1 = clamp(15 + dy, 5, 25);
-      const x2 = clamp(85 + stretch * 0.3, 70, 95);
-      const y2 = clamp(50, 25, 75);
-      const x3 = clamp(50 + dx, 10, 90);
-      const y3 = clamp(85 - dy, 75, 95);
-      const x4 = clamp(15 - stretch * 0.3, 5, 30);
-      const y4 = clamp(50, 25, 75);
-      return `M ${x1},${y1} C ${x2},${y1} ${x2},${y2} ${x2},${y2} C ${x2},${y3} ${x3},${y3} ${x3},${y3} C ${x4},${y3} ${x4},${y4} ${x4},${y4} C ${x4},${y1} ${x1},${y1} ${x1},${y1} Z`;
-    }
-  );
-  const handleMouseMove = React9.useCallback(
+  const reduced = framerMotion.useReducedMotion();
+  const filterId = `goo-${React9.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const [size, setSize] = React9.useState({ w: 0, h: 0 });
+  const sizeRef = React9.useRef(size);
+  React9.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const next = { w: el.offsetWidth, h: el.offsetHeight };
+      sizeRef.current = next;
+      setSize(next);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const px = framerMotion.useMotionValue(0);
+  const py = framerMotion.useMotionValue(0);
+  const hover = framerMotion.useMotionValue(0);
+  const sx = framerMotion.useSpring(px, springValue.bouncy);
+  const sy = framerMotion.useSpring(py, springValue.bouncy);
+  const sh = framerMotion.useSpring(hover, springValue.bouncy);
+  const cx = framerMotion.useTransform(sx, (x) => {
+    const { w: w2 } = sizeRef.current;
+    return PAD + Math.max(-8, Math.min(w2 + 8, w2 / 2 + (x - w2 / 2) * 1.12));
+  });
+  const cy = framerMotion.useTransform(sy, (y) => {
+    const { h: h2 } = sizeRef.current;
+    return PAD + Math.max(-8, Math.min(h2 + 8, h2 / 2 + (y - h2 / 2) * 1.25));
+  });
+  const r = framerMotion.useTransform(sh, (v) => Math.max(0, v) * sizeRef.current.h * 0.42);
+  const onMove = React9.useCallback(
     (e) => {
       const rect = ref.current?.getBoundingClientRect();
       if (!rect) return;
-      mouseX.set((e.clientX - rect.left) / rect.width);
-      mouseY.set((e.clientY - rect.top) / rect.height);
+      px.set(e.clientX - rect.left);
+      py.set(e.clientY - rect.top);
     },
-    [mouseX, mouseY]
+    [px, py]
   );
+  const onEnter = (e) => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (rect) {
+      sx.jump(e.clientX - rect.left);
+      sy.jump(e.clientY - rect.top);
+      onMove(e);
+    }
+    hover.set(1);
+  };
+  const onLeave = () => {
+    hover.set(0);
+    px.set(sizeRef.current.w / 2);
+    py.set(sizeRef.current.h / 2);
+  };
+  const { w, h } = size;
   return /* @__PURE__ */ jsxRuntime.jsxs(
     "button",
     {
       ref,
+      type: "button",
       onClick,
-      onMouseEnter: () => isHovered.set(1),
-      onMouseLeave: () => {
-        isHovered.set(0);
-        mouseX.set(0.5);
-        mouseY.set(0.5);
-      },
-      onMouseMove: handleMouseMove,
-      className: `relative inline-flex items-center justify-center px-6 py-3 cursor-pointer border border-neutral-200 dark:border-neutral-800 rounded-lg bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors ${className}`,
+      onPointerEnter: (e) => !reduced && onEnter(e),
+      onPointerMove: (e) => !reduced && onMove(e),
+      onPointerLeave: onLeave,
+      onPointerUp: (e) => e.pointerType !== "mouse" && onLeave(),
+      onPointerCancel: onLeave,
+      className: `relative inline-flex cursor-pointer items-center justify-center rounded-[10px] px-6 py-3 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-950 ${className}`,
       children: [
-        /* @__PURE__ */ jsxRuntime.jsxs(
+        w > 0 && /* @__PURE__ */ jsxRuntime.jsxs(
           "svg",
           {
-            className: "absolute inset-0 w-full h-full pointer-events-none",
-            viewBox: "0 0 100 100",
-            preserveAspectRatio: "none",
-            style: { filter: `url(#goo-${filterId})` },
+            "aria-hidden": true,
+            className: "pointer-events-none absolute",
+            style: { left: -PAD, top: -PAD, overflow: "visible" },
+            width: w + PAD * 2,
+            height: h + PAD * 2,
             children: [
-              /* @__PURE__ */ jsxRuntime.jsx("defs", { children: /* @__PURE__ */ jsxRuntime.jsxs("filter", { id: `goo-${filterId}`, x: "-20%", y: "-20%", width: "140%", height: "140%", children: [
-                /* @__PURE__ */ jsxRuntime.jsx("feGaussianBlur", { in: "SourceGraphic", stdDeviation: "3", result: "blur" }),
-                /* @__PURE__ */ jsxRuntime.jsx(
-                  "feColorMatrix",
-                  {
-                    in: "blur",
-                    mode: "matrix",
-                    values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8",
-                    result: "goo"
-                  }
-                ),
-                /* @__PURE__ */ jsxRuntime.jsx("feComposite", { in: "SourceGraphic", in2: "goo", operator: "atop" })
+              /* @__PURE__ */ jsxRuntime.jsx("defs", { children: /* @__PURE__ */ jsxRuntime.jsxs("filter", { id: filterId, x: "-20%", y: "-40%", width: "140%", height: "180%", children: [
+                /* @__PURE__ */ jsxRuntime.jsx("feGaussianBlur", { in: "SourceGraphic", stdDeviation: "6", result: "blur" }),
+                /* @__PURE__ */ jsxRuntime.jsx("feColorMatrix", { in: "blur", mode: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" })
               ] }) }),
-              /* @__PURE__ */ jsxRuntime.jsx(
-                framerMotion.motion.path,
-                {
-                  d: blobPath,
-                  fill: color,
-                  opacity: 0.3,
-                  style: {
-                    filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
-                  }
-                }
-              ),
-              /* @__PURE__ */ jsxRuntime.jsx(
-                framerMotion.motion.path,
-                {
-                  d: blobPath,
-                  fill: "none",
-                  stroke: color,
-                  strokeWidth: 2,
-                  opacity: 0.8
-                }
-              )
+              /* @__PURE__ */ jsxRuntime.jsxs("g", { filter: `url(#${filterId})`, fill: color, children: [
+                /* @__PURE__ */ jsxRuntime.jsx("rect", { x: PAD, y: PAD, width: w, height: h, rx: 10 }),
+                !reduced && /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.circle, { cx, cy, r })
+              ] })
             ]
           }
         ),
-        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "relative z-10 text-sm font-medium", children })
+        w === 0 && /* @__PURE__ */ jsxRuntime.jsx("span", { "aria-hidden": true, className: "absolute inset-0 rounded-[10px]", style: { background: color } }),
+        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "relative z-10", children })
+      ]
+    }
+  );
+}
+function ReplayButton({ onReplay, children = "Replay", size = "sm", disabled, className = "" }) {
+  const [turns, setTurns] = React9.useState(0);
+  const { reduced } = useMotionPrefs();
+  return /* @__PURE__ */ jsxRuntime.jsxs(
+    Button,
+    {
+      size,
+      variant: "secondary",
+      disabled,
+      className: `gap-1.5 ${className}`,
+      onClick: () => {
+        setTurns((t) => t + 1);
+        onReplay();
+      },
+      children: [
+        /* @__PURE__ */ jsxRuntime.jsxs(
+          framerMotion.motion.svg,
+          {
+            "aria-hidden": true,
+            width: "14",
+            height: "14",
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: "2",
+            strokeLinecap: "round",
+            strokeLinejoin: "round",
+            animate: { rotate: turns * 360 },
+            transition: reduced ? { duration: 0 } : spring.smooth,
+            children: [
+              /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M3 12a9 9 0 1 0 3-6.7" }),
+              /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M3 4v5h5" })
+            ]
+          }
+        ),
+        children
       ]
     }
   );
@@ -9243,7 +9490,11 @@ function AnimatedCounter({
   const controls = React9.useRef(null);
   const [isAnimating, setIsAnimating] = React9.useState(false);
   const [runs, setRuns] = React9.useState(0);
-  const display = framerMotion.useTransform(value, (v) => `${prefix}${v.toFixed(decimals)}${suffix}`);
+  const lastRun = React9.useRef(-1);
+  const display = framerMotion.useTransform(
+    value,
+    (v) => `${prefix}${v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`
+  );
   React9.useEffect(() => {
     if (!isInView) return;
     controls.current?.stop();
@@ -9251,7 +9502,10 @@ function AnimatedCounter({
       value.set(target);
       return;
     }
-    value.set(0);
+    if (lastRun.current !== runs) {
+      value.set(0);
+      lastRun.current = runs;
+    }
     setIsAnimating(true);
     controls.current = framerMotion.animate(value, target, {
       type: "spring",
@@ -9263,16 +9517,7 @@ function AnimatedCounter({
   }, [isInView, target, duration, m.reduced, value, runs]);
   return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "inline-flex items-center gap-3", children: [
     /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.span, { ref, className, style: { fontVariantNumeric: "tabular-nums", minWidth: "max-content" }, children: display }),
-    showReplayButton && /* @__PURE__ */ jsxRuntime.jsx(
-      "button",
-      {
-        type: "button",
-        onClick: () => setRuns((n) => n + 1),
-        disabled: isAnimating,
-        className: "rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700",
-        children: isAnimating ? "Counting\u2026" : "\u21BB Replay"
-      }
-    )
+    showReplayButton && /* @__PURE__ */ jsxRuntime.jsx(ReplayButton, { onReplay: () => setRuns((n) => n + 1), disabled: isAnimating })
   ] });
 }
 function StatCard({
@@ -9502,12 +9747,42 @@ function ParallaxItem({ children, speed = 0.5, className = "" }) {
   const y = framerMotion.useSpring(rawY, { stiffness: 100, damping: 20 });
   return /* @__PURE__ */ jsxRuntime.jsx(framerMotion.motion.div, { ref, style: { y }, className, children });
 }
+var POINTS = 64;
+function sample(vertices) {
+  const edges = vertices.map((v, i) => [v, vertices[(i + 1) % vertices.length]]);
+  const lengths = edges.map(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const out = [];
+  for (let k = 0; k < POINTS; k++) {
+    let d = k / POINTS * total;
+    let e = 0;
+    while (d > lengths[e]) d -= lengths[e++];
+    const [p, q] = edges[e];
+    const t = d / lengths[e];
+    out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+  }
+  return out;
+}
+function polygon(sides, r, inner) {
+  const n = inner ? sides * 2 : sides;
+  return Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + i / n * Math.PI * 2;
+    const rr = inner && i % 2 ? inner : r;
+    return [50 + rr * Math.cos(a), 50 + rr * Math.sin(a)];
+  });
+}
+var toPath = (pts) => "M " + pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" L ") + " Z";
 var shapes = {
-  circle: "M 50,15 L 67,19 L 85,35 L 89,50 L 85,65 L 67,81 L 50,85 L 33,81 L 15,65 L 11,50 Z",
-  square: "M 20,20 L 50,20 L 80,20 L 80,35 L 80,50 L 80,65 L 80,80 L 50,80 L 20,80 L 20,50 Z",
-  triangle: "M 50,15 L 58,25 L 66,35 L 74,55 L 82,75 L 68,80 L 50,82 L 32,80 L 18,75 L 26,45 Z",
-  star: "M 50,10 L 55,30 L 75,30 L 61,45 L 67,65 L 50,55 L 33,65 L 39,45 L 25,30 L 45,30 Z",
-  diamond: "M 50,15 L 65,25 L 75,40 L 80,50 L 75,60 L 65,75 L 50,85 L 35,75 L 25,60 L 20,50 Z"
+  circle: toPath(Array.from({ length: POINTS }, (_, i) => {
+    const a = -Math.PI / 2 + i / POINTS * Math.PI * 2;
+    return [50 + 36 * Math.cos(a), 50 + 36 * Math.sin(a)];
+  })),
+  // Start the square at the middle of its top edge, so it lines up with the others' top point.
+  square: toPath(sample([[50, 18], [82, 18], [82, 82], [18, 82], [18, 18]])),
+  // Nudged down so the triangle looks centered (its visual center sits below its centroid).
+  triangle: toPath(sample(polygon(3, 40).map(([x, y]) => [x, y + 6]))),
+  star: toPath(sample(polygon(5, 40, 17))),
+  diamond: toPath(sample(polygon(4, 38)))
 };
 var shapeNames = ["circle", "square", "triangle", "star", "diamond"];
 function MorphingShape({
@@ -9516,6 +9791,7 @@ function MorphingShape({
   strokeColor = "#6366f1",
   className = ""
 }) {
+  const reduced = framerMotion.useReducedMotion();
   const [shapeIndex, setShapeIndex] = React9.useState(0);
   const currentShape = shapeNames[shapeIndex];
   const next = () => setShapeIndex((i) => (i + 1) % shapeNames.length);
@@ -9536,20 +9812,14 @@ function MorphingShape({
             strokeLinejoin: "round",
             strokeLinecap: "round",
             animate: { d: shapes[currentShape] },
-            transition: {
-              type: "spring",
-              stiffness: 100,
-              damping: 15,
-              mass: 0.6,
-              duration: 0.8
-            }
+            transition: reduced ? { duration: 0 } : spring.smooth
           }
         ) })
       }
     ),
-    /* @__PURE__ */ jsxRuntime.jsxs("span", { className: "text-xs text-neutral-400 capitalize", children: [
-      currentShape,
-      " \u2014 click to morph"
+    /* @__PURE__ */ jsxRuntime.jsxs("span", { className: "text-xs text-neutral-600 dark:text-neutral-400", children: [
+      /* @__PURE__ */ jsxRuntime.jsx("span", { className: "capitalize", children: currentShape }),
+      " \xB7 click to morph"
     ] })
   ] });
 }
@@ -9569,8 +9839,8 @@ var components = [
 ];
 function ComponentSwitcher({ currentComponent }) {
   return /* @__PURE__ */ jsxRuntime.jsx("div", { className: "border-b border-neutral-800 bg-neutral-900", children: /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex items-center px-4 py-2", children: [
-    /* @__PURE__ */ jsxRuntime.jsx("span", { className: "text-sm font-mono text-neutral-400 mr-4", children: "Components:" }),
-    /* @__PURE__ */ jsxRuntime.jsx("div", { className: "flex items-center space-x-1 overflow-x-auto", children: components.map((component) => {
+    /* @__PURE__ */ jsxRuntime.jsx("span", { className: "mr-4 hidden shrink-0 text-sm font-mono text-neutral-400 sm:inline", children: "Components:" }),
+    /* @__PURE__ */ jsxRuntime.jsx("div", { className: "flex min-w-0 flex-1 items-center space-x-1 overflow-x-auto", children: components.map((component) => {
       const isActive = component.id === currentComponent;
       const isAvailable = component.available;
       if (isAvailable) {
@@ -9587,18 +9857,18 @@ function ComponentSwitcher({ currentComponent }) {
         return /* @__PURE__ */ jsxRuntime.jsxs(
           framerMotion.motion.div,
           {
-            className: "px-3 py-1.5 text-sm font-mono rounded bg-neutral-850 text-neutral-500 cursor-not-allowed whitespace-nowrap relative",
+            className: "px-3 py-1.5 text-sm font-mono rounded bg-neutral-800/50 text-neutral-500 cursor-not-allowed whitespace-nowrap relative",
             title: "Coming soon",
             children: [
               component.name,
-              /* @__PURE__ */ jsxRuntime.jsx("span", { className: "ml-2 text-xs text-neutral-600", children: "soon" })
+              /* @__PURE__ */ jsxRuntime.jsx("span", { className: "ml-2 text-xs text-neutral-500", children: "soon" })
             ]
           },
           component.id
         );
       }
     }) }),
-    /* @__PURE__ */ jsxRuntime.jsx("div", { className: "ml-auto", children: /* @__PURE__ */ jsxRuntime.jsx(import_link.default, { href: "/", children: /* @__PURE__ */ jsxRuntime.jsx(
+    /* @__PURE__ */ jsxRuntime.jsx("div", { className: "ml-4 shrink-0", children: /* @__PURE__ */ jsxRuntime.jsx(import_link.default, { href: "/", children: /* @__PURE__ */ jsxRuntime.jsx(
       framerMotion.motion.span,
       {
         className: "text-sm font-mono text-neutral-400 hover:text-white transition-colors",
@@ -9758,7 +10028,7 @@ function CustomDropdown({
               {
                 className: "text-neutral-400",
                 animate: { rotate: isOpen ? 180 : 0 },
-                transition: { duration: 0.2 },
+                transition: spring.snappy,
                 children: "\u25BC"
               }
             )
@@ -9790,7 +10060,7 @@ function CustomDropdown({
                 },
                 children: option.label
               },
-              option.value
+              String(option.value)
             ))
           }
         )
@@ -9799,13 +10069,14 @@ function CustomDropdown({
   ] });
 }
 function ControlPanel({ title, config, controls, onChange }) {
-  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "space-y-6", children: [
+  const values = config;
+  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "space-y-6 rounded-[10px] border border-neutral-800 bg-neutral-950 p-5 text-neutral-100 shadow-lg", children: [
     /* @__PURE__ */ jsxRuntime.jsx("h2", { className: "text-lg font-semibold text-white", children: title }),
     /* @__PURE__ */ jsxRuntime.jsx("div", { className: "space-y-4", children: controls.map((control) => /* @__PURE__ */ jsxRuntime.jsx("div", { children: control.type === "slider" ? /* @__PURE__ */ jsxRuntime.jsx(
       CustomSlider,
       {
         label: control.label,
-        value: config[control.key],
+        value: Number(values[control.key]),
         min: control.min,
         max: control.max,
         step: control.step,
@@ -9816,7 +10087,7 @@ function ControlPanel({ title, config, controls, onChange }) {
       CustomDropdown,
       {
         label: control.label,
-        value: config[control.key],
+        value: values[control.key],
         options: control.options,
         onChange: (value) => onChange(control.key, value)
       }
@@ -9904,6 +10175,7 @@ exports.WobbleCard = WobbleCard;
 exports.badgeVariants = badgeVariants;
 exports.breadcrumbPatterns = breadcrumbPatterns;
 exports.contextMenuItems = contextMenuItems;
+exports.draw = draw;
 exports.exit = exit;
 exports.fade = fade;
 exports.reducedTransition = reducedTransition;
