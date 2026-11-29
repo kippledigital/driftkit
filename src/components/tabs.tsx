@@ -15,9 +15,9 @@
  * =============================================================================
  */
 
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { spring, useMotionPrefs } from "./motion";
+import { fade, spring, useMotionPrefs } from "./motion";
 
 export interface TabItem {
   value: string;
@@ -34,18 +34,40 @@ export interface TabsProps {
   className?: string;
 }
 
-export function Tabs({ items, value: controlled, defaultValue, onValueChange, className = "" }: TabsProps) {
+export function Tabs({
+  items,
+  value: controlled,
+  defaultValue,
+  onValueChange,
+  className = "",
+}: TabsProps) {
   const m = useMotionPrefs();
+  // Height of the panel currently in flow (the exiting one is popped out of
+  // flow by AnimatePresence), so the container can spring to it.
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState<number>();
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) =>
+      setPanelHeight(entry.contentRect.height),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const id = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const [internal, setInternal] = useState(defaultValue ?? items.find((t) => !t.disabled)?.value ?? "");
+  const [internal, setInternal] = useState(
+    defaultValue ?? items.find((t) => !t.disabled)?.value ?? "",
+  );
   const active = controlled ?? internal;
   const activeIndex = items.findIndex((t) => t.value === active);
 
   // Direction comes from comparing with the previous render, so it is right
   // for controlled and uncontrolled use alike.
   const [prev, setPrev] = useState({ index: activeIndex, dir: 1 });
-  if (prev.index !== activeIndex) setPrev({ index: activeIndex, dir: activeIndex > prev.index ? 1 : -1 });
+  if (prev.index !== activeIndex)
+    setPrev({ index: activeIndex, dir: activeIndex > prev.index ? 1 : -1 });
   const dir = prev.dir;
 
   const select = (value: string) => {
@@ -67,7 +89,11 @@ export function Tabs({ items, value: controlled, defaultValue, onValueChange, cl
     if (!next) return;
     e.preventDefault();
     select(next.value);
-    listRef.current?.querySelector<HTMLElement>(`[data-tab-value="${CSS.escape(next.value)}"]`)?.focus();
+    listRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-tab-value="${CSS.escape(next.value)}"]`,
+      )
+      ?.focus();
   };
 
   const current = items[activeIndex];
@@ -120,31 +146,45 @@ export function Tabs({ items, value: controlled, defaultValue, onValueChange, cl
         </div>
       </LayoutGroup>
 
-      <motion.div layout={m.reduced ? false : "size"} transition={{ layout: spring.smooth }} className="relative mt-3 overflow-hidden">
-        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-          {current && (
-            <motion.div
-              key={current.value}
-              role="tabpanel"
-              id={`${id}-panel-${current.value}`}
-              aria-labelledby={`${id}-tab-${current.value}`}
-              tabIndex={0}
-              custom={dir}
-              variants={{
-                enter: (d: number) => ({ x: d * offset, opacity: 0 }),
-                center: { x: 0, opacity: 1 },
-                exit: (d: number) => ({ x: d * -offset, opacity: 0 }),
-              }}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={m.reduced ? m.spring("smooth") : { ...spring.smooth, opacity: { duration: 0.16 } }}
-              className="rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {current.content}
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* The panel's real height springs to the new content. A layout
+          animation would scale the container instead, which squashes and
+          stretches the text inside it mid-transition. */}
+      <motion.div
+        initial={false}
+        animate={{ height: panelHeight ?? "auto" }}
+        transition={m.reduced ? { duration: 0 } : spring.snappy}
+        className="relative mt-3 overflow-hidden"
+      >
+        <div ref={measureRef}>
+          <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+            {current && (
+              <motion.div
+                key={current.value}
+                role="tabpanel"
+                id={`${id}-panel-${current.value}`}
+                aria-labelledby={`${id}-tab-${current.value}`}
+                tabIndex={0}
+                custom={dir}
+                variants={{
+                  enter: (d: number) => ({ x: d * offset, opacity: 0 }),
+                  center: { x: 0, opacity: 1 },
+                  exit: (d: number) => ({ x: d * -offset, opacity: 0 }),
+                }}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={
+                  m.reduced
+                    ? m.spring("smooth")
+                    : { ...spring.smooth, opacity: fade.in }
+                }
+                className="rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                {current.content}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </motion.div>
     </div>
   );
