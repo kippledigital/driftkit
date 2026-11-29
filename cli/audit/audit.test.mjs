@@ -8,6 +8,7 @@ import { feel, feelDistance, fromDurationBounce } from "./physics.mjs";
 import { listFiles, extractFile } from "./extract.mjs";
 import { analyze, loadTokens, DEFAULT_TOKENS } from "./analyze.mjs";
 import { run } from "../driftkit.mjs";
+import { toText, toMarkdown } from "./report.mjs";
 
 const ts = createRequire(import.meta.url)("typescript");
 
@@ -192,4 +193,21 @@ test("doesn't follow symlinks out of the folder, into devices or in circles", ()
   const files = listFiles(root);
   assert.deepEqual(files, [join(root, "a.tsx")]);
   assert.ok(Date.now() - started < 1000);
+});
+
+test("text from the audited code can't drive the terminal", () => {
+  const evil = "a\u001b[2J\u001b]0;pwned\u0007\u202eb.tsx";
+  const root = project({
+    "motion.ts": `export const spring = { "x\\u001b[31m": { stiffness: 300, damping: 30 }, calm: { stiffness: 150, damping: 25 } };`,
+    [evil]: `const s = { type: "spring", stiffness: 300, damping: 30 };
+      const t = <motion.div transition={{ duration: 0.2, ease: "\\u001b[2J" }} />;`,
+  });
+  const tokens = loadTokens(ts, join(root, "motion.ts"), root);
+  const a = auditOf(root, tokens);
+  const text = toText(a, { files: 2, all: true });
+  const mdOut = toMarkdown(a, { files: 2 });
+  for (const out of [text, mdOut]) {
+    assert.doesNotMatch(out, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/);
+  }
+  assert.match(text, /a\\u001b\[2J/, "the name is still shown, escaped");
 });
