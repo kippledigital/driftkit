@@ -71,7 +71,9 @@ export function toText(a, { files, color = false, all = false } = {}) {
   out.push("");
 
   out.push(
-    `${c.bold("Tweens")}   ${plural(n.tweenUses, "tween")} using ${plural(n.tweenCombos, "duration/easing combination")}.`
+    n.tweenUses
+      ? `${c.bold("Tweens")}   ${plural(n.tweenUses, "tween")} using ${plural(n.tweenCombos, "duration/easing combination")}.`
+      : `${c.green("✓")} No hand-written tweens.`
   );
   out.push("");
 

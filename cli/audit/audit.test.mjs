@@ -148,3 +148,17 @@ test("--fail-on-literal fails only when hand-written springs remain", () => {
     console.log = log;
   }
 });
+
+test("loops aren't tweens, and standalone tween tokens are read", () => {
+  const root = project({
+    "motion.ts": `export const spring = { calm: { stiffness: 150, damping: 25 } };
+      export const reducedTransition = { duration: 0.12, ease: "linear" };`,
+    "g.tsx": `const spin = <motion.div transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }} />;
+      const fadeIn = <motion.div transition={{ duration: 0.12, ease: "linear" }} />;`,
+  });
+  const tokens = loadTokens(ts, join(root, "motion.ts"), root);
+  assert.ok("reducedTransition" in tokens.tweens);
+  const a = auditOf(root, tokens);
+  assert.equal(a.tweens.uses, 1, "the loop is skipped; the definition isn't a finding");
+  assert.equal(a.tweens.combos[0].suggestion, "reducedTransition");
+});

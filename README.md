@@ -54,19 +54,20 @@ It reads every `.ts`, `.tsx`, `.js` and `.jsx` file, finds each spring and tween
 
 ```
 Springs  89 hand-written springs using 32 different configs. 30 of those configs feel like one of your 5 tokens.
-  snappy   ██████                     24 uses · 6 configs
-  smooth   ███████████                42 uses · 9 configs  (1 only roughly)
-  gentle   ████                       13 uses · 10 configs  (3 only roughly)
+  snappy   ███████                    25 uses · 7 configs
+  smooth   ████████████               46 uses · 10 configs
+  gentle   ██                          9 uses · 9 configs  (3 only roughly)
   …
 What to change
   300/30       ×24  270ms, 0% overshoot        → use spring.smooth
   500/30/m0.5  ×15  187ms, 0% overshoot        → use spring.snappy
 ```
 
-That's DriftKit's own components before the motion system. Today the same command reports none: every spring comes from a token or is marked as custom on purpose.
+That's DriftKit's own components before the motion system. Today the same command reports none, for springs or tweens: everything comes from a token or is marked as custom on purpose.
 
 - **Your tokens, not ours.** If your code exports a `spring` map like `motion.ts`, the audit uses it (or pass `--tokens <file>`). Otherwise it compares against DriftKit's five.
-- **It checks the tokens too.** It warns when two tokens feel almost the same, because then nobody can say which one to use.
+- **It checks the tokens too.** It warns when two tokens feel almost the same, because then nobody can say which one to use. (It caught DriftKit's own `snappy` and `smooth` settling 50ms apart; `smooth` was retuned.)
+- **Loops are left alone.** Anything with `repeat` is a loop, and its duration is a speed rather than a transition, so it isn't reported.
 - **Custom on purpose.** Put `// driftkit-audit-ignore: reason` above a spring that should stay custom, like a decorative effect.
 - **CI.** `--fail-on-literal` exits with code 1 if any hand-written spring remains, and `--md` writes a Markdown report. [`checks.yml`](.github/workflows/checks.yml) runs both on every pull request.
 

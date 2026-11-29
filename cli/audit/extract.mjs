@@ -148,6 +148,10 @@ function readMotionObject(ts, node, sf, consts) {
       values.ease = init.getText(sf).replace(/\s+/g, "");
       continue;
     }
+    if (name === "repeat") {
+      values.repeat = init.getText(sf);
+      continue;
+    }
     if ([...SPRING_KEYS, "duration", "restDelta", "restSpeed", "velocity", "delay"].includes(name)) {
       const n = numberOf(ts, init, consts);
       if (n === undefined) dynamic.push(name);
@@ -168,6 +172,8 @@ function readMotionObject(ts, node, sf, consts) {
   if (!isSpring && !isTween) return null;
   // `{ duration: 0 }` means "don't animate" (reduced motion, instant jumps).
   if (isTween && values.duration === 0) return null;
+  // A loop's duration is its speed, not a transition anyone waits on.
+  if (isTween && "repeat" in values) return null;
   // A spread token with no overrides is already on the system: nothing to audit.
   if (base && Object.keys(values).length === 0 && dynamic.length === 0) return null;
 

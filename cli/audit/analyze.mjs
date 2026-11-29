@@ -10,7 +10,7 @@ import { FRAMER_DEFAULTS, feel, feelDistance, fromDurationBounce } from "./physi
 export const DEFAULT_TOKENS = {
   springs: {
     snappy: { stiffness: 520, damping: 40, mass: 1 },
-    smooth: { stiffness: 320, damping: 31, mass: 1 },
+    smooth: { stiffness: 430, damping: 29, mass: 1 },
     gentle: { stiffness: 210, damping: 29, mass: 1 },
     bouncy: { stiffness: 380, damping: 20, mass: 1 },
     wobbly: { stiffness: 180, damping: 9.5, mass: 1 },
@@ -20,6 +20,8 @@ export const DEFAULT_TOKENS = {
     "exit.panel": { duration: 0.18 },
     "fade.in": { duration: 0.2 },
     "fade.out": { duration: 0.15 },
+    "fade.swap": { duration: 0.15 },
+    "draw.check": { duration: 0.3 },
   },
   source: "DriftKit defaults",
   file: null,
@@ -68,7 +70,16 @@ export function loadTokens(ts, file, root) {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       let init = node.initializer;
       while (ts.isAsExpression(init) || ts.isSatisfiesExpression?.(init)) init = init.expression;
-      if (ts.isObjectLiteralExpression(init)) readMap(init, node.name.text);
+      if (ts.isObjectLiteralExpression(init)) {
+        const own = init.properties.some((q) => ts.isPropertyAssignment(q) && q.name.getText(sf) === "duration");
+        if (own) {
+          // A single tween token, e.g. `reducedTransition = { duration, ease }`.
+          const d = init.properties.find((q) => ts.isPropertyAssignment(q) && q.name.getText(sf) === "duration");
+          const n = Number(d.initializer.getText(sf));
+          if (!Number.isNaN(n)) tweens[node.name.text] = { duration: n };
+          lines.add(line(init));
+        } else readMap(init, node.name.text);
+      }
     }
     ts.forEachChild(node, visit);
   };
