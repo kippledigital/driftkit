@@ -17,7 +17,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { fade, spring, useMotionPrefs } from "./motion";
+import { exit, fade, spring, useMotionPrefs } from "./motion";
 
 export interface TabItem {
   value: string;
@@ -42,8 +42,8 @@ export function Tabs({
   className = "",
 }: TabsProps) {
   const m = useMotionPrefs();
-  // Height of the panel currently in flow (the exiting one is popped out of
-  // flow by AnimatePresence), so the container can spring to it.
+  // Height of the panel stack, so the container can spring to it. While two
+  // panels overlap it's the taller of the two, then settles to the new one.
   const measureRef = useRef<HTMLDivElement>(null);
   const [panelHeight, setPanelHeight] = useState<number>();
   useEffect(() => {
@@ -155,8 +155,12 @@ export function Tabs({
         transition={m.reduced ? { duration: 0 } : spring.snappy}
         className="relative mt-3 overflow-hidden"
       >
-        <div ref={measureRef}>
-          <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+        {/* Outgoing and incoming panels share one grid cell, so they overlap
+            during the swap. (popLayout lifts the outgoing panel with a style
+            injected into <head>, which doesn't reach a shadow root, so the new
+            panel appeared below the old one and then jumped up.) */}
+        <div ref={measureRef} className="grid [&>*]:[grid-area:1/1]">
+          <AnimatePresence initial={false} custom={dir}>
             {current && (
               <motion.div
                 key={current.value}
@@ -168,7 +172,13 @@ export function Tabs({
                 variants={{
                   enter: (d: number) => ({ x: d * offset, opacity: 0 }),
                   center: { x: 0, opacity: 1 },
-                  exit: (d: number) => ({ x: d * -offset, opacity: 0 }),
+                  // Exit with a tween: the old panel gets out of the way fast, so a
+                  // shorter tab's height can start settling right away.
+                  exit: (d: number) => ({
+                    x: d * -offset,
+                    opacity: 0,
+                    transition: m.reduced ? m.exit() : exit.quick,
+                  }),
                 }}
                 initial="enter"
                 animate="center"

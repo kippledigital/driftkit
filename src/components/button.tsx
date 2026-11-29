@@ -200,6 +200,8 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
         whileTap={isDisabled ? undefined : tapAnimation}
         transition={{
           ...springs.smooth,
+          // Width changes between states use snappy: sizes never overshoot.
+          layout: springs.snappy,
           boxShadow: { type: "tween", ...fade.swap },
         }}
         onFocus={handleFocus}
@@ -227,6 +229,9 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
           {loading ? (
             <motion.span
               key="loading"
+              // Opting in to layout lets Motion counter-scale the label while
+              // the button's width animates; otherwise it's squeezed with it.
+              layout="position"
               className="flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -239,6 +244,7 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
           ) : success ? (
             <motion.span
               key="success"
+              layout="position"
               className="flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -251,6 +257,7 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
           ) : (
             <motion.span
               key="default"
+              layout="position"
               className="flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
