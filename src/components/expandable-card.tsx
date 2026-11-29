@@ -32,11 +32,14 @@ export interface ExpandableCardProps {
   id?: string;
   /** Accessible name for the opened card. */
   label?: string;
+  /** Where the opened card renders. Default document.body; pass an element
+   *  inside a shadow root or a scoped container so it inherits its styles. */
+  container?: Element | null;
 }
 
 const RADIUS = 10;
 
-export function ExpandableCard({ preview, detail, className = "", id, label }: ExpandableCardProps) {
+export function ExpandableCard({ preview, detail, className = "", id, label, container }: ExpandableCardProps) {
   const mounted = useMounted();
   const m = useMotionPrefs();
   const uid = useId();
@@ -127,7 +130,7 @@ export function ExpandableCard({ preview, detail, className = "", id, label }: E
               </div>
             )}
           </AnimatePresence>,
-          document.body
+          container ?? document.body
         )}
     </>
   );

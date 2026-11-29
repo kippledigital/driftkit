@@ -348,11 +348,11 @@ function ExpandableCardDemo() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <ExpandableCard
-        preview={<div><h3 className="text-base font-semibold">Spring Physics</h3><p className="text-sm text-neutral-600 dark:text-neutral-400">Click to expand →</p></div>}
+        preview={<div><h3 className="text-base font-semibold">Spring Physics</h3><p className="text-sm text-neutral-600 dark:text-neutral-400">Motion with weight</p></div>}
         detail={<div className="text-sm text-neutral-600 dark:text-neutral-400 space-y-2"><p>Springs model real-world physics: mass, stiffness, and damping. Unlike easing curves, springs respond to interruption naturally.</p><p>Change the target mid-animation and the spring redirects — no jarring restart.</p></div>}
       />
       <ExpandableCard
-        preview={<div><h3 className="text-base font-semibold">Layout Animations</h3><p className="text-sm text-neutral-600 dark:text-neutral-400">Click to expand →</p></div>}
+        preview={<div><h3 className="text-base font-semibold">Layout Animations</h3><p className="text-sm text-neutral-600 dark:text-neutral-400">One element, two places</p></div>}
         detail={<div className="text-sm text-neutral-600 dark:text-neutral-400 space-y-2"><p>Framer Motion&apos;s layout animations automatically animate between DOM states — position, size, border-radius all morph smoothly.</p><p>No FLIP calculations by hand. Just add layout to the component.</p></div>}
       />
     </div>

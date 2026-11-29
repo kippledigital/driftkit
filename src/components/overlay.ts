@@ -22,13 +22,23 @@ function focusables(root: HTMLElement) {
 }
 
 /**
+ * The element that really has focus. Inside a shadow root,
+ * `document.activeElement` is the shadow host, not the focused element.
+ */
+function deepActiveElement(): Element | null {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/**
  * Keeps Tab and Shift+Tab inside `ref` while active, moves focus in on open,
  * and gives it back to whatever had it before on close.
  */
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initialFocus?: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!active) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = deepActiveElement() as HTMLElement | null;
     const root = ref.current;
     // Wait one frame so the element exists and is laid out.
     const raf = requestAnimationFrame(() => {
@@ -46,7 +56,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const current = document.activeElement;
+      const current = deepActiveElement();
       if (e.shiftKey && (current === first || !root.contains(current))) {
         e.preventDefault();
         last.focus();
@@ -60,7 +70,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKeyDown);
       // Restore focus after the exit begins, without scrolling the page.
-      if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
+      // isConnected, not document.contains(): the latter is false inside a shadow root.
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, [active, ref, initialFocus]);
 }
@@ -111,12 +122,17 @@ export function useEscape(active: boolean, onEscape: () => void) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && escapeStack[escapeStack.length - 1] === handler && !e.isComposing) {
         e.preventDefault();
+        // The page around the overlay is a layer too: once the topmost overlay
+        // has used this Escape, it shouldn't also close a panel or modal of
+        // the host page. Listening in the capture phase on window lets it act
+        // before the page's own listeners.
+        e.stopPropagation();
         handler();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
       const i = escapeStack.lastIndexOf(handler);
       if (i >= 0) escapeStack.splice(i, 1);
     };

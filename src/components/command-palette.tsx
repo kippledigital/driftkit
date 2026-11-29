@@ -46,6 +46,9 @@ export interface CommandPaletteProps {
   onQueryChange?: (query: string) => void;
   /** Shown when nothing matches. */
   emptyText?: string;
+  /** Where the overlay renders. Default document.body; pass an element inside a
+   *  shadow root or a scoped container so the palette inherits its styles. */
+  container?: Element | null;
 }
 
 /** Score a label against a query and return matched character positions. */
@@ -98,6 +101,7 @@ export function CommandPalette({
   query: externalQuery,
   onQueryChange,
   emptyText = "No matching commands.",
+  container,
 }: CommandPaletteProps) {
   const mounted = useMounted();
   const m = useMotionPrefs();
@@ -280,7 +284,7 @@ export function CommandPalette({
         </div>
       )}
     </AnimatePresence>,
-    document.body
+    container ?? document.body
   );
 }
 

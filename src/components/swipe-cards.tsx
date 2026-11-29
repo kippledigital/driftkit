@@ -165,10 +165,12 @@ function SwipeCard({
         {card.content}
         {isTop && (
           <>
-            <motion.span style={{ opacity: rightLabel }} className="pointer-events-none absolute bottom-5 left-5 -rotate-12 rounded-[6px] border-2 border-green-500 px-2 py-0.5 text-sm font-bold uppercase tracking-wide text-green-600">
+            {/* Stamps sit above the card's content (z-10, with a backing) so text
+                can't cover them, on the trailing edge of the drag. */}
+            <motion.span style={{ opacity: rightLabel }} className="pointer-events-none absolute left-5 top-5 z-10 -rotate-12 rounded-[6px] border-2 border-green-500 bg-white/95 px-2.5 py-0.5 text-base font-bold uppercase tracking-wide text-green-600 dark:bg-neutral-900/95 dark:text-green-400">
               {labels.right}
             </motion.span>
-            <motion.span style={{ opacity: leftLabel }} className="pointer-events-none absolute bottom-5 right-5 rotate-12 rounded-[6px] border-2 border-red-500 px-2 py-0.5 text-sm font-bold uppercase tracking-wide text-red-600">
+            <motion.span style={{ opacity: leftLabel }} className="pointer-events-none absolute right-5 top-5 z-10 rotate-12 rounded-[6px] border-2 border-red-500 bg-white/95 px-2.5 py-0.5 text-base font-bold uppercase tracking-wide text-red-600 dark:bg-neutral-900/95 dark:text-red-400">
               {labels.left}
             </motion.span>
           </>
