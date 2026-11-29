@@ -2,6 +2,7 @@
 
 import React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { fade, spring } from "./motion";
 
 // =============================================================================
 // SKELETON
@@ -12,7 +13,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 // =============================================================================
 
 const springs = {
-  smooth: { type: "spring" as const, stiffness: 300, damping: 30, mass: 1 },
+  smooth: spring.smooth,
 };
 
 export type SkeletonVariant = "text" | "avatar" | "card" | "custom";
@@ -92,7 +93,7 @@ export function Skeleton({
           key="skeleton"
           initial={{ opacity: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
-          transition={{ duration: 0.15 }}
+          transition={fade.out}
           className={className}
         >
           {variant === "avatar" && (

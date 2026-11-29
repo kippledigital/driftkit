@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The published bundle, built by tsup from src/. Lint the source instead.
+    "dist/**",
   ]),
 ]);
 

@@ -1,23 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { spring } from "./motion";
 
 interface CodeBlockProps {
   code: string;
   label?: string;
 }
 
-const SPRING = { type: "spring" as const, stiffness: 400, damping: 30 };
+const SPRING = spring.smooth;
 
 export function CodeBlock({ code, label = "Code" }: CodeBlockProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
 
   const copy = async () => {
     await navigator.clipboard.writeText(code);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
   };
 
   return (
@@ -61,7 +66,8 @@ export function CodeBlock({ code, label = "Code" }: CodeBlockProps) {
             initial={{ height: 0, opacity: 0, y: -4 }}
             animate={{ height: "auto", opacity: 1, y: 0 }}
             exit={{ height: 0, opacity: 0, y: -4 }}
-            transition={SPRING}
+            // Sizes never overshoot: gentle opens the panel without a gap.
+            transition={spring.gentle}
             className="overflow-hidden"
           >
             <div className="relative mt-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 group">

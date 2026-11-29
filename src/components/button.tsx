@@ -7,6 +7,7 @@ import {
   type HTMLMotionProps,
   useReducedMotion,
 } from "framer-motion";
+import { draw, fade, spring } from "./motion";
 
 // =============================================================================
 // SPRING PHYSICS
@@ -16,26 +17,26 @@ import {
 // into a new target. This makes hover→press→release feel alive instead of
 // queued-up and robotic.
 //
-// "snappy" — stiffness 500, damping 30, mass 0.5
+// "snappy" token from ./motion.ts.
 //   High stiffness + high damping = fast response with no overshoot.
 //   Used for press/tap because tactile feedback needs to feel immediate.
 //   The low mass (0.5) makes it feel nimble — small UI elements should
 //   respond quicker than heavy panels.
 //
-// "smooth" — stiffness 300, damping 30, mass 1
+// "smooth" token from ./motion.ts.
 //   Balanced stiffness with firm damping. Slight settling, no bounce.
 //   Used for hover lift because it should feel natural and premium —
 //   like something physically rising, not snapping into place.
 //
-// "quick" — stiffness 500, damping 40, mass 0.3
+// "snappy" token from ./motion.ts.
 //   Ultra-fast, no bounce. Used for focus ring and subtle state changes
 //   where you want "instant but not harsh."
 // =============================================================================
 
 const springs = {
-  snappy: { type: "spring" as const, stiffness: 500, damping: 30, mass: 0.5 },
-  smooth: { type: "spring" as const, stiffness: 300, damping: 30, mass: 1 },
-  quick: { type: "spring" as const, stiffness: 500, damping: 40, mass: 0.3 },
+  snappy: spring.snappy,
+  smooth: spring.smooth,
+  quick: spring.snappy,
 };
 
 // =============================================================================
@@ -99,7 +100,7 @@ const Spinner = () => (
     animate={{ opacity: 1, scale: 1, rotate: 360 }}
     exit={{ opacity: 0, scale: 0.5 }}
     transition={{
-      opacity: { duration: 0.15 },
+      opacity: fade.swap,
       scale: springs.snappy,
       rotate: { duration: 0.8, repeat: Infinity, ease: "linear" },
     }}
@@ -135,7 +136,7 @@ const Checkmark = () => (
       strokeLinejoin="round"
       initial={{ pathLength: 0 }}
       animate={{ pathLength: 1 }}
-      transition={{ duration: 0.3, delay: 0.1 }}
+      transition={draw.check}
     />
   </motion.svg>
 );
@@ -199,7 +200,9 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
         whileTap={isDisabled ? undefined : tapAnimation}
         transition={{
           ...springs.smooth,
-          boxShadow: { type: "tween", duration: 0.15, ease: "easeOut" },
+          // Width changes between states use snappy: sizes never overshoot.
+          layout: springs.snappy,
+          boxShadow: { type: "tween", ...fade.swap },
         }}
         onFocus={handleFocus}
         onBlur={handleBlur}
@@ -226,11 +229,14 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
           {loading ? (
             <motion.span
               key="loading"
+              // Opting in to layout lets Motion counter-scale the label while
+              // the button's width animates; otherwise it's squeezed with it.
+              layout="position"
               className="flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={fade.swap}
             >
               <Spinner />
               <span>Loading…</span>
@@ -238,11 +244,12 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
           ) : success ? (
             <motion.span
               key="success"
+              layout="position"
               className="flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={fade.swap}
             >
               <Checkmark />
               <span>Done</span>
@@ -250,11 +257,12 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
           ) : (
             <motion.span
               key="default"
+              layout="position"
               className="flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={fade.swap}
             >
               {children}
             </motion.span>
