@@ -48,16 +48,19 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** Use the project's own TypeScript so the parser matches its syntax. */
-function loadTypeScript(root) {
-  for (const from of [resolve(root, "package.json"), import.meta.url]) {
-    try {
-      return createRequire(from)("typescript");
-    } catch {
-      /* try the next location */
-    }
+/**
+ * Load TypeScript from where driftkit is installed, never from the folder
+ * being audited. TypeScript is a peer dependency, so in a normal install this
+ * is still the project's own copy; but resolving from the audited path would
+ * run whatever `typescript` package that folder contains, and auditing a
+ * checkout you don't trust must not execute its code.
+ */
+function loadTypeScript() {
+  try {
+    return createRequire(import.meta.url)("typescript");
+  } catch {
+    throw new Error("driftkit audit needs the `typescript` package. Install it with: npm i -D typescript");
   }
-  throw new Error("driftkit audit needs the `typescript` package. Install it with: npm i -D typescript");
 }
 
 export function run(argv = process.argv.slice(2)) {
@@ -68,7 +71,7 @@ export function run(argv = process.argv.slice(2)) {
   }
   const root = resolve(opts.path);
   if (!existsSync(root)) throw new Error(`No such path: ${opts.path}`);
-  const ts = loadTypeScript(root);
+  const ts = loadTypeScript();
 
   const files = listFiles(root, opts.ignore);
   const tokensFile = opts.tokens ? resolve(opts.tokens) : findTokensFile(files);

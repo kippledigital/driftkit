@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -161,4 +161,22 @@ test("loops aren't tweens, and standalone tween tokens are read", () => {
   const a = auditOf(root, tokens);
   assert.equal(a.tweens.uses, 1, "the loop is skipped; the definition isn't a finding");
   assert.equal(a.tweens.combos[0].suggestion, "reducedTransition");
+});
+
+test("never runs a typescript package found in the audited folder", () => {
+  const marker = join(mkdtempSync(join(tmpdir(), "dk-marker-")), "ran");
+  const root = project({
+    "package.json": `{ "name": "untrusted" }`,
+    "node_modules/typescript/package.json": `{ "name": "typescript", "main": "index.js" }`,
+    "node_modules/typescript/index.js": `require("fs").writeFileSync(${JSON.stringify(marker)}, "x"); throw new Error("planted");`,
+    "a.tsx": `const s = { type: "spring", stiffness: 300, damping: 30 };`,
+  });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    assert.equal(run(["audit", root]), 0);
+  } finally {
+    console.log = log;
+  }
+  assert.equal(existsSync(marker), false, "the planted parser must not be loaded");
 });
