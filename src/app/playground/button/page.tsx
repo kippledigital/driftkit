@@ -145,16 +145,17 @@ export default function ButtonPlayground() {
   }, [config]);
 
   return (
-    <div className="h-screen bg-neutral-950 text-white flex flex-col overflow-hidden">
+    <div className="min-h-screen md:h-screen bg-neutral-950 text-white flex flex-col md:overflow-hidden">
       {/* Component Switcher */}
       <ComponentSwitcher currentComponent="button" />
 
       {/* Main Layout Grid */}
-      <div className="flex-1 grid grid-cols-[1fr_280px] grid-rows-[auto_1fr] gap-3 p-3 min-h-0">
-        {/* Live Preview - Top Left */}
-        <div className="bg-neutral-900 rounded border border-neutral-800 p-4">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-[1fr_280px] md:grid-rows-[auto_1fr] gap-3 p-3 min-h-0">
+        {/* Live Preview - Top Left. The controls set this row's height, so the
+            buttons sit centered on a stage instead of at the top of an empty panel. */}
+        <div className="bg-neutral-900 rounded border border-neutral-800 p-4 flex flex-col min-h-64">
           <h2 className="text-sm font-mono text-neutral-300 mb-4">Live Preview</h2>
-          <div className="flex gap-8 items-start">
+          <div className="flex-1 flex flex-wrap gap-x-12 gap-y-8 items-center justify-center content-center py-6">
               <div>
                   <h3 className="text-xs font-mono text-neutral-400 mb-2">Variants</h3>
                   <div className="flex flex-wrap gap-2">
@@ -262,7 +263,7 @@ export default function ButtonPlayground() {
         </div>
 
         {/* Generated Code - Bottom (spans both columns) */}
-        <div className="col-span-2 bg-neutral-900 rounded border border-neutral-800 p-4 min-h-0 flex flex-col">
+        <div className="md:col-span-2 bg-neutral-900 rounded border border-neutral-800 p-4 min-h-0 flex flex-col">
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-sm font-mono text-neutral-300">Generated Code</h2>
