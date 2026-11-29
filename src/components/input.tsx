@@ -2,7 +2,7 @@
 
 import React, { forwardRef, useState, useId } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { spring } from "./motion";
+import { draw, spring } from "./motion";
 
 // =============================================================================
 // SPRING PHYSICS — matching button.tsx system
@@ -17,6 +17,7 @@ const springs = {
 // High stiffness + low damping = quick oscillations that die out naturally.
 const shakeVariants = {
   idle: { x: 0 },
+  // driftkit-audit-ignore: keyframed error shake, a gesture rather than a transition
   shake: {
     x: [0, -6, 6, -4, 4, -2, 0],
     transition: { duration: 0.4, ease: "easeOut" as const },
@@ -192,7 +193,7 @@ export const Input = forwardRef<HTMLInputElement, DriftInputProps>(
                     strokeLinejoin="round"
                     initial={{ pathLength: 0 }}
                     animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.3, delay: 0.1 }}
+                    transition={draw.check}
                   />
                 </svg>
               </motion.div>

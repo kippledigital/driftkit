@@ -20,7 +20,7 @@
 
 import React, { useState, type ReactNode } from "react";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate, type PanInfo } from "framer-motion";
-import { spring, useMotionPrefs } from "./motion";
+import { exit, reducedTransition, spring, useMotionPrefs } from "./motion";
 
 interface SwipeCardData {
   id: string | number;
@@ -146,13 +146,13 @@ function SwipeCard({
       style={{ x, rotate, transformOrigin: "50% 120%", zIndex: 10 - depth, touchAction: "pan-y" }}
       initial={reduced ? { opacity: 0 } : { scale: 0.9, y: 24, opacity: 0 }}
       animate={{ scale: 1 - depth * 0.05, y: depth * 10, opacity: depth > 2 ? 0 : 1, transition: spring.smooth }}
-      exit={reduced ? { opacity: 0, transition: { duration: 0.12 } } : "thrown"}
+      exit={reduced ? { opacity: 0, transition: reducedTransition } : "thrown"}
       variants={{
         thrown: (c: { dir: number; velocity: number }) => ({
           x: c.dir * 520,
           rotate: c.dir * 22,
           opacity: 0,
-          transition: { x: { ...spring.smooth, velocity: c.velocity }, rotate: spring.smooth, opacity: { duration: 0.25, delay: 0.05 } },
+          transition: { x: { ...spring.smooth, velocity: c.velocity }, rotate: spring.smooth, opacity: { ...exit.panel, delay: 0.05 } },
         }),
       }}
       drag={isTop && !reduced ? "x" : false}

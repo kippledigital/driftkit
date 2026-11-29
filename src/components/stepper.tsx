@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { spring } from "./motion";
+import { fade, reducedTransition, spring } from "./motion";
 
 // =============================================================================
 // SPRING PHYSICS
@@ -227,13 +227,10 @@ export function Stepper({
             exit="exit"
             transition={
               prefersReducedMotion
-                ? { duration: 0.1 }
+                ? reducedTransition
                 : {
                     x: spring.smooth,
-                    opacity: { 
-                      duration: 0.25, 
-                      ease: [0.25, 0.1, 0.25, 1] // Custom eased curve
-                    },
+                    opacity: fade.in,
                   }
             }
           >

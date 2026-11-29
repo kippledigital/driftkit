@@ -25,6 +25,12 @@
  *   wobbly  decorative jelly (wobble card, liquid button). Never for UI that
  *           someone is waiting on.
  *
+ * SIZES NEVER OVERSHOOT
+ * ---------------------
+ * Overshoot reads as "arrived" on position and scale, but a panel whose
+ * height overshoots shows a gap under its content. Animate height and width
+ * with gentle (or snappy for small things), never smooth or bouncy.
+ *
  * ENTER WITH A SPRING, EXIT WITH A TWEEN
  * --------------------------------------
  * People wait for things to appear, but they've already moved on when they
@@ -43,8 +49,10 @@ import { useReducedMotion, type Transition } from "framer-motion";
 export const spring = {
   /** zeta ~0.88. Controls and indicators. */
   snappy: { type: "spring", stiffness: 520, damping: 40, mass: 1 },
-  /** zeta ~0.87. The default for things that appear. */
-  smooth: { type: "spring", stiffness: 320, damping: 31, mass: 1 },
+  /** zeta ~0.70: settles in ~320ms with ~4% overshoot, the "hint of settle".
+   *  Was 320/31, which settled only 50ms after snappy with no overshoot:
+   *  the two were indistinguishable. */
+  smooth: { type: "spring", stiffness: 430, damping: 29, mass: 1 },
   /** zeta ~1.0. Large panels and anything that travels far. */
   gentle: { type: "spring", stiffness: 210, damping: 29, mass: 1 },
   /** zeta ~0.52. Visible overshoot, for moments of delight. */
@@ -58,7 +66,7 @@ export type SpringName = keyof typeof spring;
 /** Same springs without `type`, for useSpring(). */
 export const springValue = {
   snappy: { stiffness: 520, damping: 40, mass: 1 },
-  smooth: { stiffness: 320, damping: 31, mass: 1 },
+  smooth: { stiffness: 430, damping: 29, mass: 1 },
   gentle: { stiffness: 210, damping: 29, mass: 1 },
   bouncy: { stiffness: 380, damping: 20, mass: 1 },
   wobbly: { stiffness: 180, damping: 9.5, mass: 1 },
@@ -76,6 +84,14 @@ export const exit = {
 export const fade = {
   in: { duration: 0.2, ease: [0, 0, 0.2, 1] },
   out: { duration: 0.15, ease: [0.4, 0, 1, 1] },
+  /** Content replacing content (a label becoming a spinner, a shadow
+   *  changing): both directions at once, so neither ease-in nor ease-out. */
+  swap: { duration: 0.15, ease: [0.4, 0, 0.2, 1] },
+} as const satisfies Record<string, Transition>;
+
+/** Strokes that draw themselves, like a success checkmark. */
+export const draw = {
+  check: { duration: 0.3, delay: 0.1, ease: [0.65, 0, 0.35, 1] },
 } as const satisfies Record<string, Transition>;
 
 /** Stagger between siblings. Keep total cascades under ~250ms. */

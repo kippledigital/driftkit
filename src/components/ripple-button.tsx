@@ -93,6 +93,7 @@ export function RippleButton({
               // gentle, not bouncy: a fast spring filled the button in a
               // single frame, so the ripple read as a flash, not a spread.
               scale: spring.gentle,
+              // driftkit-audit-ignore: the ripple fades as it spreads, paced to the spring
               opacity: { duration: 0.7, ease: "easeOut" },
             }}
           />

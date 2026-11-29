@@ -18,7 +18,7 @@
 
 import React, { useId, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { exit, spring, useMotionPrefs } from "./motion";
+import { exit, fade, spring, useMotionPrefs } from "./motion";
 
 export interface AccordionItem {
   value: string;
@@ -120,9 +120,11 @@ export function Accordion({ items, type = "single", value: controlled, defaultVa
                   animate={{
                     height: "auto",
                     opacity: 1,
-                    transition: m.reduced ? m.spring("smooth") : { height: spring.smooth, opacity: { duration: 0.18, delay: 0.05 } },
+                    // Height uses snappy: it lands without overshoot (an overshooting panel
+                    // shows a gap under its content) at about the speed smooth had.
+                    transition: m.reduced ? m.spring("smooth") : { height: spring.snappy, opacity: { ...fade.in, delay: 0.05 } },
                   }}
-                  exit={{ height: 0, opacity: 0, transition: m.reduced ? m.exit() : { height: exit.panel, opacity: { duration: 0.1 } } }}
+                  exit={{ height: 0, opacity: 0, transition: m.reduced ? m.exit() : { height: exit.panel, opacity: exit.quick } }}
                 >
                   <div className="px-4 pb-4 pt-1 text-sm text-neutral-600 dark:text-neutral-300">{item.content}</div>
                 </motion.div>

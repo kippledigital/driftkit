@@ -66,7 +66,8 @@ export function CodeBlock({ code, label = "Code" }: CodeBlockProps) {
             initial={{ height: 0, opacity: 0, y: -4 }}
             animate={{ height: "auto", opacity: 1, y: 0 }}
             exit={{ height: 0, opacity: 0, y: -4 }}
-            transition={SPRING}
+            // Sizes never overshoot: gentle opens the panel without a gap.
+            transition={spring.gentle}
             className="overflow-hidden"
           >
             <div className="relative mt-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 group">

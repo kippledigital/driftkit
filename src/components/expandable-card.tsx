@@ -22,7 +22,7 @@
 import React, { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { fade, useMotionPrefs } from "./motion";
+import { exit, fade, useMotionPrefs } from "./motion";
 import { useEscape, useFocusTrap, useMounted, useScrollLock } from "./overlay";
 
 export interface ExpandableCardProps {
@@ -109,7 +109,7 @@ export function ExpandableCard({ preview, detail, className = "", id, label }: E
                     className="px-5 pb-5"
                     initial={{ opacity: 0, y: m.reduced ? 0 : 6 }}
                     animate={{ opacity: 1, y: 0, transition: { ...m.spring("smooth"), delay: m.reduced ? 0 : 0.12 } }}
-                    exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                    exit={{ opacity: 0, transition: exit.quick }}
                   >
                     {detail}
                   </motion.div>

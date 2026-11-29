@@ -7,7 +7,7 @@ import {
   type HTMLMotionProps,
   useReducedMotion,
 } from "framer-motion";
-import { spring } from "./motion";
+import { draw, fade, spring } from "./motion";
 
 // =============================================================================
 // SPRING PHYSICS
@@ -100,7 +100,7 @@ const Spinner = () => (
     animate={{ opacity: 1, scale: 1, rotate: 360 }}
     exit={{ opacity: 0, scale: 0.5 }}
     transition={{
-      opacity: { duration: 0.15 },
+      opacity: fade.swap,
       scale: springs.snappy,
       rotate: { duration: 0.8, repeat: Infinity, ease: "linear" },
     }}
@@ -136,7 +136,7 @@ const Checkmark = () => (
       strokeLinejoin="round"
       initial={{ pathLength: 0 }}
       animate={{ pathLength: 1 }}
-      transition={{ duration: 0.3, delay: 0.1 }}
+      transition={draw.check}
     />
   </motion.svg>
 );
@@ -200,7 +200,7 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
         whileTap={isDisabled ? undefined : tapAnimation}
         transition={{
           ...springs.smooth,
-          boxShadow: { type: "tween", duration: 0.15, ease: "easeOut" },
+          boxShadow: { type: "tween", ...fade.swap },
         }}
         onFocus={handleFocus}
         onBlur={handleBlur}
@@ -231,7 +231,7 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={fade.swap}
             >
               <Spinner />
               <span>Loading…</span>
@@ -243,7 +243,7 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={fade.swap}
             >
               <Checkmark />
               <span>Done</span>
@@ -255,7 +255,7 @@ export const Button = forwardRef<HTMLButtonElement, DriftButtonProps>(
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={fade.swap}
             >
               {children}
             </motion.span>

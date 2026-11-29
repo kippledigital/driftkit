@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion, AnimatePresence, useReducedMotion, type Variants } from "framer-motion";
-import { spring } from "./motion";
+import { fade, spring } from "./motion";
 
 // =============================================================================
 // STAGGERED LIST
@@ -66,7 +66,7 @@ const itemVariantsFade: Variants = {
   exit: {
     opacity: 0,
     filter: "blur(4px)",
-    transition: { duration: 0.15 },
+    transition: fade.out,
   },
 };
 

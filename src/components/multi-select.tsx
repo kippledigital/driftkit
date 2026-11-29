@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { spring } from "./motion";
+import { fade, spring } from "./motion";
 
 // =============================================================================
 // SPRING PHYSICS
@@ -62,9 +62,9 @@ function TagPill({
       transition={{
         layout: spring.smooth,
         scale: springs.snappy,
-        opacity: { duration: 0.15, ease: "easeOut" },
+        opacity: fade.in,
         y: springs.snappy,
-        filter: { duration: 0.1 },
+        filter: fade.in,
         delay: index * 0.02,
       }}
       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 shrink-0"

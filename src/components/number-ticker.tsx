@@ -20,7 +20,7 @@
 
 import React, { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPrefs } from "./motion";
+import { exit, useMotionPrefs } from "./motion";
 
 export interface NumberTickerProps {
   value: number;
@@ -85,7 +85,7 @@ export function NumberTicker({ value, prefix = "", suffix = "", decimals = 0, co
               layout={m.reduced ? false : "position"}
               initial={m.reduced ? false : { opacity: 0, y: "-40%" }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: m.reduced ? 0 : "40%", transition: { duration: 0.12 } }}
+              exit={{ opacity: 0, y: m.reduced ? 0 : "40%", transition: exit.quick }}
               transition={m.spring("smooth")}
               className="block h-[1lh]"
             >

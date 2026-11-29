@@ -102,6 +102,7 @@ function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: (id: stri
 
   useEffect(() => {
     if (!Number.isFinite(duration)) return;
+    // driftkit-audit-ignore: a countdown timer, linear by definition
     const controls = animate(progress, 0, {
       duration: duration / 1000,
       ease: "linear",

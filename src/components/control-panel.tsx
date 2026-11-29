@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
+import { spring } from "./motion";
 
 /** A control value: a slider number or a select option. */
 export type ControlValue = string | number;
@@ -206,7 +207,7 @@ function CustomDropdown({
           <motion.span
             className="text-neutral-400"
             animate={{ rotate: isOpen ? 180 : 0 }}
-            transition={{ duration: 0.2 }}
+            transition={spring.snappy}
           >
             ▼
           </motion.span>

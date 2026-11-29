@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { spring } from "./motion";
+import { fade, reducedTransition, spring } from "./motion";
 import { Toggle } from "@/components/toggle";
 
 // =============================================================================
@@ -127,7 +127,7 @@ function SlotRow({
       exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9, height: 0, marginTop: 0 }}
       transition={{
         layout: springs.smooth,
-        opacity: { duration: 0.15 },
+        opacity: fade.out,
         scale: springs.quick,
         y: springs.quick,
         height: springs.smooth,
@@ -217,10 +217,11 @@ function DayRow({
             exit={{ height: 0, opacity: 0 }}
             transition={
               reduced
-                ? { duration: 0.1 }
+                ? reducedTransition
                 : {
-                    height: springs.smooth,
-                    opacity: { duration: 0.2, ease: "easeOut" },
+                    // Sizes never overshoot: snappy lands without a gap.
+                    height: springs.snappy,
+                    opacity: fade.in,
                   }
             }
             className="overflow-hidden"

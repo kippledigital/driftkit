@@ -35,6 +35,7 @@ Every component draws its motion from one file, [`src/components/motion.ts`](src
 Two rules sit on top of the tokens:
 
 - **Enter with a spring, exit with a tween.** People wait for things to appear; they've already moved on when they dismiss them.
+- **Sizes never overshoot.** A panel whose height overshoots shows a gap under its content, so height and width use `gentle` (or `snappy` for small things).
 - **Reduced motion is a first-class state.** `useMotionPrefs()` swaps travel for a short crossfade when someone asks for less motion.
 
 Overlays (Dialog, Drawer, Command Palette, Expandable Card) also share [`overlay.ts`](src/components/overlay.ts): focus trap and restore, Escape that closes only the topmost layer, and scroll lock without a layout jump.

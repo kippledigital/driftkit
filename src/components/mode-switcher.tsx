@@ -101,6 +101,7 @@ export function ModeSwitcher({
           { clipPath: `circle(0px at ${x}px ${y}px)` },
           { clipPath: `circle(${maxRadius}px at ${x}px ${y}px)` },
         ],
+        // driftkit-audit-ignore: decorative iris wipe (Web Animations API, ms)
         { duration: 500, easing: "ease-out", fill: "forwards" }
       );
 

@@ -14,7 +14,7 @@ import {
   useReducedMotion,
   type MotionStyle,
 } from "framer-motion";
-import { spring } from "./motion";
+import { exit, spring } from "./motion";
 
 // =============================================================================
 // SPRING PHYSICS
@@ -286,8 +286,8 @@ export function Tooltip({
             exit="exit"
             transition={{
               ...springs.smooth,
-              // Exit should be instant — tween override
-              opacity: { duration: 0.1 },
+              // Opacity as a tween: a spring would fade the exit too slowly.
+              opacity: exit.quick,
             }}
           >
             {content}
