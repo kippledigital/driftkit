@@ -4,75 +4,43 @@ import React, { useState, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import { ControlPanel } from "@/components/control-panel";
 import { ComponentSwitcher } from "@/components/component-switcher";
+import { spring, type SpringName } from "@/components/motion";
 
-export interface PhysicsConfig {
+export // Springs come from motion.ts, so the presets are the ones the components use.
+// Mass stays at 1, as it does across DriftKit.
+interface PhysicsConfig {
   tension: number;
   damping: number;
-  mass: number;
-  duration: number;
   scaleHover: number;
   scalePress: number;
   borderRadius: number;
-  preset: "snappy" | "smooth" | "bouncy" | "gentle";
+  preset: SpringName | "custom";
 }
 
-const defaultConfig: PhysicsConfig = {
-  tension: 200,
-  damping: 20,
-  mass: 1,
-  duration: 0.3,
-  scaleHover: 1.05,
-  scalePress: 0.95,
-  borderRadius: 8,
-  preset: "smooth",
+const look: Record<SpringName, Pick<PhysicsConfig, "scaleHover" | "scalePress" | "borderRadius">> = {
+  snappy: { scaleHover: 1.02, scalePress: 0.97, borderRadius: 8 },
+  smooth: { scaleHover: 1.05, scalePress: 0.95, borderRadius: 8 },
+  gentle: { scaleHover: 1.03, scalePress: 0.98, borderRadius: 6 },
+  bouncy: { scaleHover: 1.08, scalePress: 0.92, borderRadius: 12 },
+  wobbly: { scaleHover: 1.08, scalePress: 0.9, borderRadius: 14 },
 };
 
-const presets: Record<PhysicsConfig["preset"], Omit<PhysicsConfig, "preset">> = {
-  snappy: {
-    tension: 500,
-    damping: 30,
-    mass: 0.5,
-    duration: 0.2,
-    scaleHover: 1.02,
-    scalePress: 0.97,
-    borderRadius: 8,
-  },
-  smooth: {
-    tension: 200,
-    damping: 20,
-    mass: 1,
-    duration: 0.3,
-    scaleHover: 1.05,
-    scalePress: 0.95,
-    borderRadius: 8,
-  },
-  bouncy: {
-    tension: 300,
-    damping: 10,
-    mass: 1.2,
-    duration: 0.4,
-    scaleHover: 1.08,
-    scalePress: 0.92,
-    borderRadius: 12,
-  },
-  gentle: {
-    tension: 150,
-    damping: 25,
-    mass: 1.5,
-    duration: 0.5,
-    scaleHover: 1.03,
-    scalePress: 0.98,
-    borderRadius: 6,
-  },
-};
+const presets = Object.fromEntries(
+  (Object.keys(look) as SpringName[]).map((name) => [
+    name,
+    { tension: spring[name].stiffness, damping: spring[name].damping, ...look[name] },
+  ]),
+) as Record<SpringName, Omit<PhysicsConfig, "preset">>;
+
+const defaultConfig: PhysicsConfig = { ...presets.smooth, preset: "smooth" };
 
 const controlsConfig = [
   {
     type: "slider" as const,
-    label: "Spring Tension",
+    label: "Stiffness",
     key: "tension" as keyof PhysicsConfig,
     min: 50,
-    max: 500,
+    max: 1000,
     step: 10,
     unit: "",
   },
@@ -80,28 +48,10 @@ const controlsConfig = [
     type: "slider" as const,
     label: "Damping",
     key: "damping" as keyof PhysicsConfig,
-    min: 5,
-    max: 50,
-    step: 1,
+    min: 4,
+    max: 80,
+    step: 0.5,
     unit: "",
-  },
-  {
-    type: "slider" as const,
-    label: "Mass",
-    key: "mass" as keyof PhysicsConfig,
-    min: 0.1,
-    max: 5,
-    step: 0.1,
-    unit: "",
-  },
-  {
-    type: "slider" as const,
-    label: "Duration",
-    key: "duration" as keyof PhysicsConfig,
-    min: 0.1,
-    max: 2,
-    step: 0.1,
-    unit: "s",
   },
   {
     type: "slider" as const,
@@ -137,8 +87,10 @@ const controlsConfig = [
     options: [
       { value: "snappy", label: "Snappy" },
       { value: "smooth", label: "Smooth" },
-      { value: "bouncy", label: "Bouncy" },
       { value: "gentle", label: "Gentle" },
+      { value: "bouncy", label: "Bouncy" },
+      { value: "wobbly", label: "Wobbly" },
+      { value: "custom", label: "Custom" },
     ],
   },
 ];
@@ -153,10 +105,12 @@ export default function ButtonPlayground() {
   const handleConfigChange = useCallback((key: string, value: string | number) => {
     setConfig(prev => {
       if (key === "preset") {
-        const presetKey = value as keyof typeof presets;
+        if (value === "custom") return { ...prev, preset: "custom" };
+        const presetKey = value as SpringName;
         return { ...presets[presetKey], preset: presetKey };
       }
-      return { ...prev, [key]: value };
+      // Touching the spring makes it your own; the look sliders don't.
+      return { ...prev, [key]: value, ...(key === "tension" || key === "damping" ? { preset: "custom" as const } : {}) };
     });
   }, []);
 
@@ -175,7 +129,6 @@ export default function ButtonPlayground() {
   type: "spring",
   stiffness: ${config.tension},
   damping: ${config.damping},
-  mass: ${config.mass}
 }`;
 
     const hoverScale = config.scaleHover !== 1 ? `scale: ${config.scaleHover}` : "";
@@ -230,7 +183,6 @@ export default function ButtonPlayground() {
                           type: "spring",
                           stiffness: config.tension,
                           damping: config.damping,
-                          mass: config.mass,
                         }}
                       >
                         {variant.charAt(0).toUpperCase() + variant.slice(1)}
@@ -251,7 +203,6 @@ export default function ButtonPlayground() {
                         type: "spring",
                         stiffness: config.tension,
                         damping: config.damping,
-                        mass: config.mass,
                       }}
                     >
                       Normal
@@ -266,7 +217,6 @@ export default function ButtonPlayground() {
                         type: "spring",
                         stiffness: config.tension,
                         damping: config.damping,
-                        mass: config.mass,
                       }}
                       onClick={handleDemoClick}
                     >
